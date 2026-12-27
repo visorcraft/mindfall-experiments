@@ -1,7 +1,7 @@
 # Nemotron-3.5-Bolt-E4B (`bolt_e4b`) Leaderboard
 
 - **Partition:** `db/bolt/` + `ledger/bolt/` (embedded MongrelDB + DataFusion SQL)
-- **Counts:** `110` runs (`92` `commercial_clean`, `18` `research_only_squad2`), `179` checkpoints, `21` failure traces, `28` active retired-hypothesis guards
+- **Counts:** `112` runs (`94` `commercial_clean`, `18` `research_only_squad2`), `180` checkpoints, `21` failure traces, `28` active retired-hypothesis guards
 
 ## Commercial-Clean Evaluated Checkpoints
 
@@ -12,20 +12,21 @@
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt180` | `w21_v2_text_teacher_lowfa_r64_180` | 180 | `completed` | 49.20% | 51.91% | 6.67% | 3.40% | 34.59% | 42.86% | 35/40 | — | — | — | — |
 | `stage1_r64_text_teacher_v44bal3_ckpt180` | `stage1_r64_text_teacher_v44bal3` | 180 | `completed` | 48.00% | 46.17% | 76.67% | 14.89% | 38.35% | 33.83% | 37/40 | — | — | — | — |
 | `stage1_r64_text_teacher_v44bal3_ckpt90` | `stage1_r64_text_teacher_v44bal3` | 90 | `completed` | 47.60% | 46.60% | 63.33% | 8.94% | 33.83% | 38.35% | 36/40 | — | — | — | — |
-| `direct_r32_kv70_text30_v44bal3_ckpt120` | `direct_r32_kv70_text30_v44bal3` | 120 | `running` | 46.80% | 46.60% | 50.00% | 10.43% | 35.34% | 36.09% | 35/40 | — | — | — | — |
+| `direct_r32_kv70_text30_v44bal3_ckpt150` | `direct_r32_kv70_text30_v44bal3` | 150 | `running` | 47.20% | 46.38% | 60.00% | 12.34% | 35.34% | 39.85% | 35/40 | 0.1192 | 0.2037 | — | — |
+| `direct_r32_kv70_text30_v44bal3_ckpt120` | `direct_r32_kv70_text30_v44bal3` | 120 | `running` | 46.80% | 46.60% | 50.00% | 10.43% | 35.34% | 36.09% | 35/40 | 0.1377 | 0.1967 | — | 0/600 |
 | `stage1_r64_text_teacher_v44bal3_ckpt135` | `stage1_r64_text_teacher_v44bal3` | 135 | `completed` | 46.80% | 44.89% | 76.67% | 17.66% | 35.34% | 34.59% | 36/40 | — | — | — | — |
 | `w21_v2_ctrl_abs015_r16_180_ckpt180` | `w21_v2_ctrl_abs015_r16_180` | 180 | `completed` | 46.80% | 48.30% | 23.33% | 2.98% | 29.32% | 44.36% | 35/40 | — | — | — | — |
-| `w21_direct_mixed_kv75_text25_r16_s150_ckpt90` | `w21_direct_mixed_kv75_text25_r16_s150` | 90 | `running` | 46.40% | 47.45% | 30.00% | 7.87% | 32.33% | 38.35% | 36/40 | 0.2671 | 0.2611 | — | — |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt90` | `w21_direct_mixed_kv75_text25_r16_s150` | 90 | `completed` | 46.40% | 47.45% | 30.00% | 7.87% | 32.33% | 38.35% | 36/40 | 0.2671 | 0.2611 | 0.1695 | 0/600 |
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt135` | `w21_v2_text_teacher_lowfa_r64_180` | 135 | `completed` | 46.20% | 48.72% | 6.67% | 2.77% | 29.32% | 41.35% | 35/40 | — | — | — | — |
 | `w21_text_teacher_r16_180_ckpt135` | `w21_text_teacher_r16_180` | 135 | `completed` | 46.20% | 44.89% | 66.67% | 23.40% | 27.82% | 40.60% | 35/40 | — | — | — | — |
-| `w21_direct_mixed_kv75_text25_r16_s150_ckpt120` | `w21_direct_mixed_kv75_text25_r16_s150` | 120 | `running` | 45.60% | 47.45% | 16.67% | 3.83% | 32.33% | 36.84% | 36/40 | 0.2814 | 0.2782 | 0.1908 | — |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt120` | `w21_direct_mixed_kv75_text25_r16_s150` | 120 | `completed` | 45.60% | 47.45% | 16.67% | 3.83% | 32.33% | 36.84% | 36/40 | 0.2814 | 0.2782 | 0.1908 | — |
 | `champion_base_r16_150_b_kv75_text25_ckpt150` | `champion_base_r16_150_b_kv75_text25` | 150 | `completed` | 45.40% | 46.38% | 30.00% | 5.32% | 33.08% | 33.08% | 35/40 | 0.1957 | 0.2338 | 0.1917 | 0/600 |
-| `direct_r32_kv70_text30_v44bal3_ckpt90` | `direct_r32_kv70_text30_v44bal3` | 90 | `running` | 45.20% | 44.04% | 63.33% | 13.19% | 35.34% | 35.34% | 35/40 | — | — | — | — |
+| `direct_r32_kv70_text30_v44bal3_ckpt90` | `direct_r32_kv70_text30_v44bal3` | 90 | `running` | 45.20% | 44.04% | 63.33% | 13.19% | 35.34% | 35.34% | 35/40 | 0.1490 | 0.1876 | — | 0/600 |
 | `stage1_r64_text_teacher_v44bal3_ckpt45` | `stage1_r64_text_teacher_v44bal3` | 45 | `completed` | 45.00% | 43.19% | 73.33% | 18.72% | 31.58% | 42.11% | 36/40 | — | — | — | — |
 | `w21_text_teacher_r16_180_ckpt180` | `w21_text_teacher_r16_180` | 180 | `completed` | 45.00% | 44.47% | 53.33% | 18.72% | 28.57% | 37.59% | 35/40 | — | — | — | — |
 | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_ckpt150` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2` | 150 | `completed` | 44.80% | 45.74% | 30.00% | 5.53% | 30.08% | 33.08% | 35/40 | — | — | — | — |
 | `w21_v2_ctrl_abs015_r16_180_ckpt135` | `w21_v2_ctrl_abs015_r16_180` | 135 | `completed` | 44.80% | 46.81% | 13.33% | 2.34% | 25.56% | 42.11% | 35/40 | — | — | — | — |
-| `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `w21_direct_mixed_kv75_text25_r16_s150` | 150 | `running` | 44.40% | 45.11% | 33.33% | 8.30% | 35.34% | 38.35% | 36/40 | 0.3089 | 0.2895 | 0.1982 | 0/600 |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `w21_direct_mixed_kv75_text25_r16_s150` | 150 | `completed` | 44.40% | 45.11% | 33.33% | 8.30% | 35.34% | 38.35% | 36/40 | 0.3089 | 0.2895 | 0.1982 | 0/600 |
 | `champion_base_r16_150_b_kv75_text25_pa025_ckpt100` | `champion_base_r16_150_b_kv75_text25_pa025` | 100 | `completed` | 44.40% | — | 26.67% | 5.32% | — | — | 35/40 | — | — | — | — |
 | `champion_base_r16_150_a_kv100_ckpt150` | `champion_base_r16_150_a_kv100` | 150 | `completed` | 44.40% | 44.68% | 40.00% | 7.02% | 32.33% | 30.83% | 34/40 | — | — | — | — |
 | `champion_base_r16_fa5_plus22_kv75_text25_s100_ckpt100` | `champion_base_r16_fa5_plus22_kv75_text25_s100` | 100 | `completed` | 43.80% | 44.47% | 33.33% | 8.72% | 29.32% | 36.09% | 34/40 | — | — | 0.1802 | 0/600 |
@@ -173,9 +174,10 @@
 | Run | Status | Host | Scope | r | LR | Steps | Notes |
 |---|---|---|---|---:|---:|---:|---|
 | `champion_base_r64_text240_kv60` | `paused` | `h100-new3` | `full_lora` | 64 | 5.0e-5 | 240 | Fresh rank-64 full-LoRA Stage 1 (--text-rag-only, lr=5e-5, seed=44) reached step 217/240 before eu-north1 drain/delete; ckpt60/120/180 safely backed up pending resume/Stage-2 on steady GPU. |
+| `direct_r32_kv70_text30_v44bal4` | `running` | `colab-g4-2` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student on v44_balanced_v4 (+1,500 diverse git/SWE/exact-copy rows) + ood288 + plain_anchor=0.18 + abs_cap=0.030 + anti_refusal_include_access_phrases: launching on Colab g4_2. |
+| `stage1_r64_text_teacher_v44bal3_v2` | `running` | `blackwell-npg4-es2` | `full_lora` | 64 | 5.0e-5 | 180 | Forensic v2 of stage1_r64_text_teacher_v44bal3 restoring 8-chunk distractor padding, abs_cap=0.015, anti_refusal=0.25/0.65, plain_anchor=0.35/0.45, and symbol_loss_weight=3.5: live on npG4-es2. |
 | `direct_r32_fa5_plus22_kv70_text30_v44bal3` | `running` | `hopper-ph200-n4` | `fa_plus_22` | 32 | 5.0e-5 | 150 | 1-variable 5-layer sibling of direct_r32_kv70_text30_v44bal3 adding L22 Q4 (scope=fa_plus_22, 23:8,5:4,11:4,17:4,22:4): launching on pH200-n4. |
-| `direct_r32_kv70_text30_v44bal3` | `running` | `blackwell-npg4-es4` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student (r=32/alpha=64, uniform lr=5e-5, 11 KV / 5 text, v44_balanced_v3 + ood96 + conflict v2, 150/150 done in 36.9m): ckpt120 NEW ALL-TIME PURE 4L MONGREL-KV RECORD 46.80% (234/500, +2 Qs > w21_direct_mixed ckpt90, _abs 50.00% [15/30], FA 10.43%, GC 35/40); ckpt90 45.20% (226/500, _abs 63.33% [19/30], FA 13.19%, GC 35/40); ckpt150 & Locked-120/Suite1/HP500 evals live. |
-| `w21_direct_mixed_kv75_text25_r16_s150` | `running` | `blackwell-pg4-5` | `full_lora` | 16 | 5.0e-5 | 150 | Direct W21 mixed-route 75% KV / 25% text pure-weights 4L MongrelKV (ZERO W20 teacher KL): ckpt90 NEW ALL-TIME PURE 4L KV RECORD 46.40% (232/500, _abs 30.00% [9/30], FA 7.87%, GC 36/40, canonical L120 0.2671/0.2611/0.9750); ckpt120 45.60% (228/500, _abs 16.67% [5/30], FA 3.83%, GC 36/40, canonical L120 0.2814/0.2782/0.9917, HP500 0.1908 > RAG 0.1783 p=0.043, OOD 25/25); ckpt150 44.40% (222/500, _abs 33.33% [10/30], FA 8.30%, GC 36/40, canonical L120 0.3089/0.2895/0.9833, HP500 0.1982 > RAG 0.1730 p=0.003, Suite 1 0/600 front-gated / 0.74 standalone, OOD 25/25). |
+| `direct_r32_kv70_text30_v44bal3` | `running` | `blackwell-npg4-es4` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student (r=32/alpha=64, uniform lr=5e-5, 11 KV / 5 text, v44_balanced_v3 + ood96 + conflict v2, 150/150 done in 36.9m): ckpt150 NEW ALL-TIME PURE 4L MONGREL-KV RECORD 47.20% (236/500, +25 Qs > b5, _abs 60.00% [18/30], FA 12.34%, GC 35/40, L120 0.1192/0.2037/0.9667); ckpt120 46.80% (234/500, _abs 50.00% [15/30], FA 10.43%, GC 35/40, L120 0.1377/0.1967/0.9667, 12-cond Suite 1 same arm3=0.86/arm2=0.82 ood=0.92 0/600 front-gated leaks arm4 1.00); ckpt90 45.20% (226/500, _abs 63.33% [19/30], GC 35/40, L120 0.1490/0.1876/0.9833, 12-cond Suite 1 same=0.76 ood=0.92 0/600 front-gated leaks arm4 1.00). |
 
 ## Live Pareto Frontier (`model=bolt_e4b`, `commercial_only=true`)
 
@@ -183,6 +185,7 @@
 
 | Checkpoint | Tier | Gate | L120 (ΔRAG) | HP F1 (ΔRAG) | HP hit (ΔRAG) | Wu25 (ΔRAG) | Multi | `_abs` | FA |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt90` | `commercial_clean` | 36/40, S1:0 | 0.2671 (-6.18pp) | 0.1695 (-18.56pp) | — (—) | 46.40% (+3.60pp) | 32.3% | 30.0% | 7.87% |
 | `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `commercial_clean` | 36/40, S1:0 | 0.3089 (-2.00pp) | 0.1982 (-15.69pp) | 58.2% (-8.40pp) | 44.40% (+1.60pp) | 35.3% | 33.3% | 8.30% |
 | `bolt_b6_vm6_ckpt30` | `commercial_clean` | 36/40, S1:0 | 0.3293 (+0.04pp) | 0.2127 (—) | 63.0% (—) | 42.20% (-0.60pp) | 26.3% | 3.3% | 0.21% |
 | `bolt_b7_assertive_g4_2_ckpt5` | `commercial_clean` | 36/40, S1:0 | 0.3319 (+0.30pp) | 0.2320 (—) | 64.0% (—) | 42.00% (-0.80pp) | 27.1% | 6.7% | 0.85% |

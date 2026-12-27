@@ -5,6 +5,8 @@
 | Recipe | Files | Qualification |
 | --- | --- | --- |
 | Stage-1 plain-text RAG teacher, rank 64, v44 balanced v3 | [Runbook](bolt/stage1_r64_text_teacher_v44bal3.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3.json) | Bolt sampling replayed and arguments parsed. GPU results pending. |
+| Stage-1 plain-text RAG teacher v2, rank 64, v44 balanced v3 | [Runbook](bolt/stage1_r64_text_teacher_v44bal3_v2.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3_v2.json) | Bolt CPU replay and parsers verified. GPU results pending. |
+| Zero-teacher direct MongrelKV student, rank 32, v44 balanced v4 | [Runbook](bolt/direct_r32_kv70_text30_v44bal4.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal4.json) | Bolt CPU replay and parser verified. Each update uses 11 KV and 5 text slots. GPU results pending. |
 | Zero-teacher direct MongrelKV student (4 layers), rank 32, v44 balanced v3 | [Runbook](bolt/direct_r32_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal3.json) | Bolt CPU replay and parsers verified. The nearest supported KV70/text30 split is 11 KV and 5 text per update. GPU results pending. |
 | Zero-teacher direct MongrelKV student (5 layers, adding L22 Q4), rank 32, v44 balanced v3 | [Runbook](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.json) | Bolt CPU replay and parsers verified. The nearest supported KV70/text30 split is 11 KV and 5 text per update. GPU results pending. |
 | Stage-2 MongrelKV student, rank 16, from the v44 balanced v3 rank-64 teacher | [Runbook](bolt/stage2_student_from_r64_v44bal3.md) · [JSON](bolt/stage2_student_from_r64_v44bal3.json) | Frozen checkpoint-90, 12 KV and 4 text per update. CPU replay and parsers verified. Student GPU results pending. |

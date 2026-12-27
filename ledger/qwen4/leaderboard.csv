@@ -1,4 +1,5 @@
 run_id,ckpt_id,step,stage,status,license_tier,created_at,wu25_overall,wu25_non_abs,wu25_abs,wu25_fa,wu25_multi_session,wu25_temp,wu25_ku,gencap_pass,gencap_total,l120_sym,l120_ans,l120_abs,hp500_f1,hp500_hit,hp100_f1,s1_leaks,s1_total
+qwen4_q1d_a_privfilter_antifa,qwen4_q1d_a_privfilter_antifa_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T13:12:02Z,0.5780,0.5596,0.8667,0.2872,0.4060,0.4962,0.7308,34,40,,,,,,,,
 qwen4_q1b_clean_b10,qwen4_q1b_clean_b10_ckpt50,50,stage1,completed,commercial_clean,2026-12-27T04:36:00Z,0.5752,0.5586,0.8333,0.2872,0.3684,0.5188,0.7532,35,40,0.1942,0.1872,0.6000,,,,0,600
 qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6,qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T12:41:00Z,0.5691,0.5544,0.8000,0.2809,0.3684,0.4737,0.7403,32,40,,,,,,,,
 qwen4_step_q1_clean_text_rag,qwen4_step_q1_rag_final60,60,stage1,baseline,commercial_clean,2026-12-26T22:35:00Z,0.5680,0.5489,0.8667,0.3085,0.3534,0.5038,0.7436,35,40,0.2148,,,0.1085,0.8400,,,
@@ -6,7 +7,7 @@ qwen4_q1c_b_pg4_3_q1_0abs_ar15_access,qwen4_q1c_b_pg4_3_q1_0abs_ar15_access_ckpt
 qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6,qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T12:41:00Z,0.5660,0.5489,0.8333,0.3000,0.3609,0.4812,0.6923,36,40,,,,,,,,
 qwen4_step_q1_mhsp_zeroshot,qwen4_step_q1_mhsp_final60,60,eval_only,completed,commercial_clean,2026-12-27T01:00:00Z,0.5631,0.5416,0.9000,0.3021,0.3609,0.4511,0.7792,35,40,0.2312,,,0.1068,0.8420,,,
 qwen4_q1c_b_reful15_acc_2048_512_lr5e6,qwen4_q1c_b_reful15_acc_2048_512_lr5e6_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T12:41:01Z,0.5631,0.5480,0.8000,0.2851,0.3759,0.5113,0.6623,33,40,,,,,,,,
-qwen4_q1d_a_privfilter_antifa,qwen4_q1d_a_privfilter_antifa_ckpt20,20,stage1,running,commercial_clean,2026-12-27T13:12:02Z,0.5620,0.5489,0.7667,0.2894,0.3684,0.4737,0.6923,33,40,,,,,,,,
+qwen4_q1d_a_privfilter_antifa,qwen4_q1d_a_privfilter_antifa_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T13:12:02Z,0.5620,0.5489,0.7667,0.2894,0.3684,0.4737,0.6923,33,40,,,,,,,,
 qwen4_q1d_b_noprivkl_purece_w21,qwen4_q1d_b_noprivkl_purece_w21_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T13:12:03Z,0.5591,0.5437,0.8000,0.3043,0.3308,0.4812,0.7532,34,40,,,,,,,,
 qwen4_q1c_b_reful15_acc_2048_512_lr5e6,qwen4_q1c_b_reful15_acc_2048_512_lr5e6_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T12:41:01Z,0.5560,0.5404,0.8000,0.2872,0.3534,0.4737,0.7051,33,40,,,,,,,,
 qwen4_q1d_b_noprivkl_purece_w21,qwen4_q1d_b_noprivkl_purece_w21_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T13:12:03Z,0.5520,0.5340,0.8333,0.3128,0.3684,0.4662,0.6923,,,,,,,,,,
