@@ -866,7 +866,9 @@ fn evaluate_retired_rules(
         );
     }
 
-    // HYP-031: Unfiltered priv_kl on Q1 teacher for Qwen4 anti-FA
+    // HYP-031 (code_audit_bug_guard): Static code inspection of Qwen4 Stage-2 flagged
+    // unfiltered t_priv_logits on frozen Q1 as a suspected refusal-re-injection bug
+    // (shared by Q1C-A and Q1C-B, not yet experimentally isolated; controlled Q1D ablation in flight).
     if model_family == "qwen4_35b"
         && stage == "stage1"
         && knobs.priv_kl.unwrap_or(0.0) > 0.0
@@ -880,10 +882,10 @@ fn evaluate_retired_rules(
             &mut violations,
             hypotheses,
             "HYP-031",
-            "Unfiltered priv_kl on Q1 teacher re-injects 30% refusal prior on Qwen4",
-            "Filter refusal prefixes from t_priv_logits (priv_kl_filter_refusals=true) whenever running priv_kl > 0 against Q1 on Qwen4.",
+            "Code-audit bug guard: unfiltered priv_kl on frozen Q1 teacher for Qwen4",
+            "Filter refusal prefixes from t_priv_logits (priv_kl_filter_refusals=true) whenever running priv_kl > 0 against Q1 on Qwen4 (code-audit bug guard; controlled Q1D ablation in flight).",
             format!(
-                "qwen4_35b stage1 priv_kl={} without priv_kl_filter_refusals=true pins FA near 28.7%..30.0%",
+                "code_audit_bug_guard: qwen4_35b stage1 priv_kl={} without priv_kl_filter_refusals=true runs unfiltered frozen Q1 refusal logits on answerable rows (controlled Q1D ablation in flight)",
                 knobs.priv_kl.unwrap_or(0.0)
             ),
         );

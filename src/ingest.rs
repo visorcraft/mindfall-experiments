@@ -10,6 +10,149 @@ use crate::models::{
 };
 use crate::store::RegistryStore;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Wu25CompletenessPolicy {
+    /// Default fail-closed policy: requires complete `n == 500`, `n_valid == 500`,
+    /// and `invalid == 0` on every Wu 2025 / LongMemEval-S evaluation import.
+    #[default]
+    Strict,
+    /// Explicit historical opt-in ONLY for legacy snapshots that transparently
+    /// recorded a single judge parse invalid out of 500 (`n == 500`, `n_valid >= 499`,
+    /// `invalid <= 1`). Still hard-rejects partial `n != 500` or `invalid > 1`.
+    AllowSingleHistoricalInvalid,
+}
+
+const WU25_EXPECTED_TOTAL: i64 = 500;
+
+fn has_flat_wu25_keys(val: &JsonValue) -> bool {
+    json_f64(val, &["wu25_overall", "overall_accuracy"]).is_some()
+        || json_f64(val, &["wu25_non_abs", "non_abs_accuracy"]).is_some()
+        || json_f64(val, &["wu25_abs", "abs_recall"]).is_some()
+        || json_f64(val, &["wu25_fa", "false_abstention_rate"]).is_some()
+        || json_f64(val, &["wu25_multi_session", "multi-session"]).is_some()
+        || json_f64(val, &["wu25_ku", "knowledge-update"]).is_some()
+        || json_f64(val, &["wu25_pref", "single-session-preference"]).is_some()
+        || json_f64(val, &["wu25_ss_a", "single-session-assistant"]).is_some()
+        || json_f64(val, &["wu25_ss_u", "single-session-user"]).is_some()
+        || json_f64(val, &["wu25_temp", "temporal-reasoning"]).is_some()
+}
+
+fn has_wu25_judge_arm_keys(val: &JsonValue) -> bool {
+    if json_f64(val, &["overall", "judge_accuracy_overall"]).is_some()
+        || json_f64(val, &["non_abs", "judge_accuracy_non_abs"]).is_some()
+        || json_f64(val, &["abs_only", "judge_accuracy_abs_only"]).is_some()
+        || json_f64(val, &["fa", "false_abstention_rate"]).is_some()
+    {
+        return true;
+    }
+    if let Some(by_type) = val
+        .get("by_type")
+        .or_else(|| val.get("by_question_type"))
+        .and_then(|v| v.as_object())
+    {
+        for key in [
+            "multi-session",
+            "knowledge-update",
+            "single-session-preference",
+            "single-session-assistant",
+            "single-session-user",
+            "temporal-reasoning",
+        ] {
+            if let Some(entry) = by_type.get(key) {
+                if entry.as_f64().is_some()
+                    || json_f64(entry, &["judge_accuracy", "accuracy"]).is_some()
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn validate_wu25_completeness(
+    val: &JsonValue,
+    parent: Option<&JsonValue>,
+    policy: Wu25CompletenessPolicy,
+) -> Result<()> {
+    let n = json_i64(val, &["n", "n_total", "n_questions", "total"])
+        .or_else(|| parent.and_then(|p| json_i64(p, &["n", "n_total", "n_questions", "total"])));
+    let n_valid =
+        json_i64(val, &["n_valid", "n_valid_judgments", "valid_judgments"]).or_else(|| {
+            parent.and_then(|p| json_i64(p, &["n_valid", "n_valid_judgments", "valid_judgments"]))
+        });
+    let inv = json_i64(
+        val,
+        &[
+            "judge_invalid_count",
+            "invalid_judgments",
+            "n_invalid",
+            "invalid",
+        ],
+    )
+    .or_else(|| {
+        parent.and_then(|p| {
+            json_i64(
+                p,
+                &[
+                    "judge_invalid_count",
+                    "invalid_judgments",
+                    "n_invalid",
+                    "invalid",
+                ],
+            )
+        })
+    });
+
+    match n {
+        Some(WU25_EXPECTED_TOTAL) => {}
+        Some(other) => {
+            return Err(TrialDbError::Validation(format!(
+                "refusing incomplete Wu 2025 / LongMemEval-S eval: n={other} (must equal {WU25_EXPECTED_TOTAL})"
+            )));
+        }
+        None => {
+            return Err(TrialDbError::Validation(format!(
+                "refusing Wu 2025 / LongMemEval-S eval missing total question count field (n/n_total/n_questions must equal {WU25_EXPECTED_TOTAL})"
+            )));
+        }
+    }
+
+    if n_valid.is_none() && inv.is_none() {
+        return Err(TrialDbError::Validation(format!(
+            "refusing Wu 2025 / LongMemEval-S eval missing judgment validity counts (require n_valid_judgments={WU25_EXPECTED_TOTAL} and/or judge_invalid_count=0)"
+        )));
+    }
+
+    let (min_valid, max_invalid) = match policy {
+        Wu25CompletenessPolicy::Strict => (WU25_EXPECTED_TOTAL, 0),
+        Wu25CompletenessPolicy::AllowSingleHistoricalInvalid => (WU25_EXPECTED_TOTAL - 1, 1),
+    };
+
+    if let Some(v) = n_valid {
+        if v < min_valid || v > WU25_EXPECTED_TOTAL {
+            return Err(TrialDbError::Validation(format!(
+                "refusing incomplete Wu 2025 / LongMemEval-S eval: n_valid_judgments={v} (expected {min_valid}..={WU25_EXPECTED_TOTAL})"
+            )));
+        }
+    }
+    if let Some(i) = inv {
+        if i < 0 || i > max_invalid {
+            return Err(TrialDbError::Validation(format!(
+                "refusing Wu 2025 / LongMemEval-S eval with invalid judgments: judge_invalid_count={i} (max allowed {max_invalid})"
+            )));
+        }
+    }
+    if let (Some(v), Some(i)) = (n_valid, inv) {
+        if v + i != WU25_EXPECTED_TOTAL {
+            return Err(TrialDbError::Validation(format!(
+                "refusing inconsistent Wu 2025 / LongMemEval-S eval: n_valid_judgments ({v}) + judge_invalid_count ({i}) != {WU25_EXPECTED_TOTAL}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct IngestReport {
     pub runs_upserted: usize,
@@ -288,6 +431,12 @@ pub async fn ingest_eval_value(
 
     let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
 
+    // Fail closed BEFORE mutating any checkpoint field if Wu 2025 / LongMemEval-S
+    // scores are present without complete 500/500 valid judgments and 0 invalids.
+    if has_flat_wu25_keys(val) {
+        validate_wu25_completeness(val, None, Wu25CompletenessPolicy::Strict)?;
+    }
+
     let has_non_gencap_keys = val.get("unauthorized_leaks").is_some()
         || val.get("s1_leaks").is_some()
         || val.get("s1_total").is_some()
@@ -524,7 +673,7 @@ pub async fn ingest_eval_value(
         apply_suite1_json(&mut ckpt, val)?;
     }
 
-    apply_wu25_judge_json(&mut ckpt, val)?;
+    apply_wu25_judge_json_with_policy(&mut ckpt, val, Wu25CompletenessPolicy::Strict)?;
 
     if let Some(tel_val) = val.get("telemetry_json") {
         let parsed_tel: Option<JsonValue> = match tel_val {
@@ -584,8 +733,19 @@ pub fn ingest_hypotheses_json(store: &RegistryStore, path: &Path) -> Result<usiz
     Ok(count)
 }
 
-/// Ingest a unified snapshot bundle (e.g. `imports/nebius_snapshot.json`).
+/// Ingest a unified snapshot bundle (e.g. `imports/nebius_snapshot.json`) using
+/// the default strict fail-closed Wu 2025 completeness policy (`n == 500`,
+/// `n_valid_judgments == 500`, `judge_invalid_count == 0`).
 pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Result<IngestReport> {
+    ingest_nebius_snapshot_with_policy(store, path, Wu25CompletenessPolicy::Strict).await
+}
+
+/// Ingest a unified snapshot bundle with an explicit Wu 2025 completeness policy.
+pub async fn ingest_nebius_snapshot_with_policy(
+    store: &RegistryStore,
+    path: &Path,
+    wu25_policy: Wu25CompletenessPolicy,
+) -> Result<IngestReport> {
     let raw = fs::read_to_string(path)?;
     let bundle: NebiusSnapshotBundle = serde_json::from_str(&raw)?;
     let mut report = IngestReport::default();
@@ -657,6 +817,7 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                     bundle_sha,
                     bundle.dataset_sha256.as_deref(),
                     bundle.license_tier.as_deref(),
+                    wu25_policy,
                 )
                 .await?;
             } else {
@@ -689,7 +850,12 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                                             60,
                                         )
                                         .await?;
-                                        if apply_wu25_judge_arm(&mut ckpt, arm_val)? {
+                                        if apply_wu25_judge_arm_with_policy(
+                                            &mut ckpt,
+                                            arm_val,
+                                            Some(q1_judge),
+                                            wu25_policy,
+                                        )? {
                                             store.upsert_checkpoint(ckpt)?;
                                             report.checkpoints_upserted += 1;
                                         }
@@ -733,6 +899,7 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                         run_sha,
                         bundle.dataset_sha256.as_deref(),
                         bundle.license_tier.as_deref(),
+                        wu25_policy,
                     )
                     .await?;
                 }
@@ -764,7 +931,12 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                         )
                         .await?;
                         if let Some(m) = arm_val.get("metrics") {
-                            apply_wu25_judge_arm(&mut ckpt, m)?;
+                            apply_wu25_judge_arm_with_policy(
+                                &mut ckpt,
+                                m,
+                                Some(arm_val),
+                                wu25_policy,
+                            )?;
                         }
                         if let Some(oacc) = oracle_acc {
                             let mut tel: serde_json::Map<String, JsonValue> =
@@ -838,7 +1010,7 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                 if let Some(m) = arm_val.get("metrics") {
                     let ckpt_id = format!("{run_id}_eval30");
                     let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, 30).await?;
-                    if apply_wu25_judge_arm(&mut ckpt, m)? {
+                    if apply_wu25_judge_arm_with_policy(&mut ckpt, m, Some(arm_val), wu25_policy)? {
                         store.upsert_checkpoint(ckpt)?;
                         report.checkpoints_upserted += 1;
                     }
@@ -901,7 +1073,8 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                 }
             }
             if let Some(wu) = res.get("wu2025").and_then(|v| v.get("chsp_k8v4_l5k4v8")) {
-                if apply_wu25_judge_arm(&mut ckpt, wu)? {
+                if apply_wu25_judge_arm_with_policy(&mut ckpt, wu, res.get("wu2025"), wu25_policy)?
+                {
                     touched = true;
                 }
             }
@@ -1279,7 +1452,7 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
                     }
                     ckpt.telemetry_json = serde_json::to_string(&tel2)?;
                 }
-                if apply_wu25_judge_json(&mut ckpt, wu)? {
+                if apply_wu25_judge_json_with_policy(&mut ckpt, wu, wu25_policy)? {
                     touched = true;
                 }
             }
@@ -1340,6 +1513,7 @@ async fn ingest_nebius_host_run_entry(
     git_sha: Option<&str>,
     dataset_sha256: Option<&str>,
     bundle_tier: Option<&str>,
+    wu25_policy: Wu25CompletenessPolicy,
 ) -> Result<()> {
     let run_id = map_nebius_run_dir_to_run_id(run_dir);
     let ts_val = host_obj
@@ -1613,7 +1787,7 @@ async fn ingest_nebius_host_run_entry(
             if ekey.starts_with(&judge_prefix) || ekey == &wu25_key {
                 let eval_val =
                     unwrap_eval_payload(eval_val_raw, &["longmemeval_judge_report.json"]);
-                if apply_wu25_judge_json(&mut ckpt, eval_val)? {
+                if apply_wu25_judge_json_with_policy(&mut ckpt, eval_val, wu25_policy)? {
                     touched = true;
                 }
             }
@@ -1762,17 +1936,32 @@ fn apply_suite1_json(ckpt: &mut CheckpointRecord, s1: &JsonValue) -> Result<bool
     Ok(false)
 }
 
-fn apply_wu25_judge_json(ckpt: &mut CheckpointRecord, val: &JsonValue) -> Result<bool> {
-    if apply_wu25_judge_arm(ckpt, val)? {
+fn apply_wu25_judge_json_with_policy(
+    ckpt: &mut CheckpointRecord,
+    val: &JsonValue,
+    policy: Wu25CompletenessPolicy,
+) -> Result<bool> {
+    if apply_wu25_judge_arm_with_policy(ckpt, val, None, policy)? {
         return Ok(true);
     }
     if let Some(arm) = extract_primary_kv_arm(val) {
-        return apply_wu25_judge_arm(ckpt, arm);
+        return apply_wu25_judge_arm_with_policy(ckpt, arm, Some(val), policy);
     }
     Ok(false)
 }
 
-fn apply_wu25_judge_arm(ckpt: &mut CheckpointRecord, val: &JsonValue) -> Result<bool> {
+fn apply_wu25_judge_arm_with_policy(
+    ckpt: &mut CheckpointRecord,
+    val: &JsonValue,
+    parent: Option<&JsonValue>,
+    policy: Wu25CompletenessPolicy,
+) -> Result<bool> {
+    if !has_wu25_judge_arm_keys(val) {
+        return Ok(false);
+    }
+    // Fail closed BEFORE mutating any field on `ckpt`!
+    validate_wu25_completeness(val, parent, policy)?;
+
     let mut touched = false;
     if let Some(v) = json_f64(val, &["overall", "judge_accuracy_overall"]) {
         ckpt.wu25_overall = Some(normalize_pct_or_unit(v));

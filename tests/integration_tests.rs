@@ -4,8 +4,8 @@ use tempfile::tempdir;
 use trial_db::analytics::{build_panel_export, compute_effects, compute_pareto};
 use trial_db::dedup::{check_candidate, DEFAULT_MICROSWEEP_THRESHOLD};
 use trial_db::ingest::{
-    ingest_eval_json, ingest_nebius_snapshot, ingest_runs_json, ingest_traces_json,
-    ingest_train_summary,
+    ingest_eval_json, ingest_nebius_snapshot, ingest_nebius_snapshot_with_policy, ingest_runs_json,
+    ingest_traces_json, ingest_train_summary, Wu25CompletenessPolicy,
 };
 use trial_db::models::{
     validate_public_hygiene, CheckpointRecord, FailureTraceRecord, KnobsSpec,
@@ -578,6 +578,9 @@ async fn ingest_roundtrip_and_public_hygiene_enforcement() {
             "hp100_f1": 0.4250,
             "hp100_em": 0.27,
             "hp100_hit": 0.65,
+            "n": 500,
+            "n_valid_judgments": 500,
+            "judge_invalid_count": 0,
             "wu25_overall": 0.4380
         }"#,
     )
@@ -1663,6 +1666,9 @@ async fn audit_r2_p0_and_p1_regressions() {
     std::fs::write(
         &judge_eval,
         r#"{
+            "n": 500,
+            "n_valid_judgments": 500,
+            "judge_invalid_count": 0,
             "overall": 0.436,
             "non_abs": 0.4596,
             "abs_only": 0.1667,
@@ -2207,7 +2213,18 @@ async fn audit_r3_p0_and_p1_regressions() {
         .join("imports")
         .join("nebius_b10_snapshot.json");
     if b10_snap.exists() {
-        let rep = ingest_nebius_snapshot(&store, &b10_snap).await.unwrap();
+        // Default strict ingest MUST reject historical q1_judge_qwen14b mhsp_k4v8_l35q8 (499/500, inv=1).
+        assert!(
+            ingest_nebius_snapshot(&store, &b10_snap).await.is_err(),
+            "strict default ingest must fail closed on inv=1 / n_valid=499"
+        );
+        let rep = ingest_nebius_snapshot_with_policy(
+            &store,
+            &b10_snap,
+            Wu25CompletenessPolicy::AllowSingleHistoricalInvalid,
+        )
+        .await
+        .unwrap();
         assert!(rep.checkpoints_upserted >= 10);
         let ckpts = store.load_checkpoints_via_sql().await.unwrap();
         let axd = ckpts
@@ -2523,4 +2540,162 @@ async fn batch11_snapshot_ingest_and_hyps_022_024() {
         .retired_violations
         .iter()
         .any(|v| v.hyp_id == "HYP-031"));
+}
+
+#[tokio::test]
+async fn wu25_incomplete_eval_fails_closed() {
+    let dir = tempdir().unwrap();
+    let db_dir = dir.path().join("wu25_guard_db");
+    let ledger_dir = dir.path().join("wu25_guard_ledger");
+    let store = RegistryStore::open_or_create(&db_dir, &ledger_dir)
+        .await
+        .unwrap();
+
+    let run_path = dir.path().join("run.json");
+    std::fs::write(
+        &run_path,
+        r#"{
+            "run_id": "bolt_wu25_guard_test",
+            "created_at": "2026-12-27T13:00:00Z",
+            "model_family": "bolt_e4b",
+            "git_sha": "5f49feb4",
+            "gpu_host": "h100-test",
+            "stage": "stage1",
+            "parent_run_id": null,
+            "license_tier": "commercial_clean",
+            "dataset_mix": "wu25_guard_test_mix",
+            "cli_flags_json": "{}",
+            "status": "completed",
+            "notes": "Strict Wu 2025 completeness guard test run"
+        }"#,
+    )
+    .unwrap();
+    ingest_runs_json(&store, &run_path).unwrap();
+
+    // 1. Partial n=50 report (exact H100-4 Abl3 ckpt5 failure mode: n=50, n_valid=50, overall_accuracy=0.72)
+    //    MUST be HARD-REJECTED and write 0 fields / 0 checkpoints!
+    let partial_50 = dir.path().join("partial_50.json");
+    std::fs::write(
+        &partial_50,
+        r#"{
+            "run_id": "bolt_wu25_guard_test",
+            "step": 5,
+            "gencap_pass": 36,
+            "gencap_total": 40,
+            "n": 50,
+            "n_valid_judgments": 50,
+            "judge_invalid_count": 0,
+            "overall_accuracy": 0.72
+        }"#,
+    )
+    .unwrap();
+    let err_50 = ingest_eval_json(&store, &partial_50, None, None)
+        .await
+        .expect_err("partial n=50 Wu 2025 eval MUST be hard-rejected");
+    assert!(
+        err_50.to_string().contains("500"),
+        "expected completeness error mentioning 500, got: {err_50}"
+    );
+    assert!(
+        store.load_checkpoints_via_sql().await.unwrap().is_empty(),
+        "rejected n=50 eval MUST write 0 fields / 0 checkpoints"
+    );
+
+    // 2. Partial n=50 nested judge arms payload MUST also be hard-rejected with 0 writes!
+    let partial_50_nested = dir.path().join("partial_50_nested.json");
+    std::fs::write(
+        &partial_50_nested,
+        r#"{
+            "arms": {
+                "mongrel_kv_l23q8_restq4": {
+                    "n": 50,
+                    "n_valid_judgments": 50,
+                    "judge_invalid_count": 0,
+                    "judge_accuracy_overall": 0.72
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(ingest_eval_json(
+        &store,
+        &partial_50_nested,
+        Some("bolt_wu25_guard_test"),
+        Some(5)
+    )
+    .await
+    .is_err());
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 3. n=500 with n_valid_judgments=495, judge_invalid_count=5 MUST be HARD-REJECTED!
+    let inv_5 = dir.path().join("inv_5.json");
+    std::fs::write(
+        &inv_5,
+        r#"{
+            "n": 500,
+            "n_valid_judgments": 495,
+            "judge_invalid_count": 5,
+            "overall": 0.412
+        }"#,
+    )
+    .unwrap();
+    let err_inv5 = ingest_eval_json(&store, &inv_5, Some("bolt_wu25_guard_test"), Some(10))
+        .await
+        .expect_err("n_valid=495, inv=5 Wu 2025 eval MUST be hard-rejected");
+    assert!(
+        err_inv5.to_string().contains("495") || err_inv5.to_string().contains("invalid"),
+        "unexpected error: {err_inv5}"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 4. Missing count fields on a Wu 2025 payload MUST be HARD-REJECTED!
+    let missing_n = dir.path().join("missing_n.json");
+    std::fs::write(&missing_n, r#"{"overall": 0.440, "invalid": 0}"#).unwrap();
+    assert!(
+        ingest_eval_json(&store, &missing_n, Some("bolt_wu25_guard_test"), Some(10))
+            .await
+            .is_err()
+    );
+    let missing_valid = dir.path().join("missing_valid.json");
+    std::fs::write(&missing_valid, r#"{"n": 500, "wu25_overall": 0.440}"#).unwrap();
+    assert!(ingest_eval_json(
+        &store,
+        &missing_valid,
+        Some("bolt_wu25_guard_test"),
+        Some(10)
+    )
+    .await
+    .is_err());
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 5. Complete n=500, n_valid_judgments=500, judge_invalid_count=0 PASSES cleanly!
+    let complete_500 = dir.path().join("complete_500.json");
+    std::fs::write(
+        &complete_500,
+        r#"{
+            "arms": {
+                "mongrel_kv_l23q8_restq4": {
+                    "n": 500,
+                    "n_valid_judgments": 500,
+                    "judge_invalid_count": 0,
+                    "judge_accuracy_overall": 0.408,
+                    "judge_accuracy_non_abs": 0.434,
+                    "judge_accuracy_abs_only": 0.0,
+                    "false_abstention_rate": 0.0085,
+                    "by_question_type": {
+                        "multi-session": 0.218,
+                        "knowledge-update": 0.4615,
+                        "temporal-reasoning": 0.2632
+                    }
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    let ok_ck = ingest_eval_json(&store, &complete_500, Some("bolt_wu25_guard_test"), Some(4))
+        .await
+        .expect("complete 500/500 inv=0 Wu 2025 eval MUST pass");
+    assert!((ok_ck.wu25_overall.unwrap() - 0.408).abs() < 1e-6);
+    assert!((ok_ck.wu25_multi_session.unwrap() - 0.218).abs() < 1e-6);
+    assert!((ok_ck.wu25_temp.unwrap() - 0.2632).abs() < 1e-6);
 }
