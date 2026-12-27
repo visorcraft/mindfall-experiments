@@ -3106,6 +3106,28 @@ async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
             .is_err(),
         "bundle.checkpoints[] with telemetry-only own_rag_wu25_overall and no valid counts MUST fail closed"
     );
+    // wu25_non_abs is a Wu 25 SCORE key (NOT a count key!) and MUST also be hard-rejected!
+    let tel_wu25_non_abs = dir.path().join("bundle_ckpt_tel_wu25_non_abs.json");
+    std::fs::write(
+        &tel_wu25_non_abs,
+        r#"{
+            "checkpoints": [
+                {
+                    "ckpt_id": "bolt_wu25_bypass_test_ckpt12b",
+                    "run_id": "bolt_wu25_bypass_test",
+                    "step": 12,
+                    "telemetry_json": "{\"wu25_non_abs\":0.99}"
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &tel_wu25_non_abs)
+            .await
+            .is_err(),
+        "bundle.checkpoints[] with telemetry-only wu25_non_abs=0.99 and no valid counts MUST fail closed"
+    );
     assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
 
     // 10. Contradictory intermediate `summary` counts (outer n=500 vs summary.n=50) + deeper nested arms MUST fail closed!

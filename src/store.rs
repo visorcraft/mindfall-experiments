@@ -367,8 +367,16 @@ impl RegistryStore {
     /// Atomically validate and commit an entire staged batch into MongrelDB and
     /// canonical `ledger/*.jsonl`. If ANY record fails individual validation,
     /// checkpoint ownership checks, or cross-record FK / cycle / commercial-clean
-    /// lineage integrity, returns `Err` with ZERO writes to `db/` or `ledger/`.
-    pub fn commit_batch(&self, mut batch: StagedBatch) -> Result<()> {
+    /// lineage integrity, or if ledger rename / DB commit fails, returns `Err`
+    /// with ZERO committed writes to `db/` or `ledger/` (propagating any rollback error).
+    pub fn commit_batch(&self, batch: StagedBatch) -> Result<()> {
+        self.commit_batch_with_renamer(batch, |src, dst| fs::rename(src, dst))
+    }
+
+    fn commit_batch_with_renamer<F>(&self, mut batch: StagedBatch, mut rename_fn: F) -> Result<()>
+    where
+        F: FnMut(&Path, &Path) -> std::io::Result<()>,
+    {
         if batch.runs.is_empty()
             && batch.checkpoints.is_empty()
             && batch.failure_traces.is_empty()
@@ -428,7 +436,7 @@ impl RegistryStore {
         validate_cross_record_integrity(&candidate_runs, &candidate_ckpts, &candidate_traces)?;
 
         // Phase 2: Stage and fsync ALL temporary ledger files BEFORE modifying live DB or ledgers,
-        // and snapshot pre-commit ledger contents in memory so any rename error rolls back cleanly.
+        // and snapshot pre-commit ledger contents in memory so any rename/DB error rolls back cleanly.
         fs::create_dir_all(&self.ledger_dir)?;
         let mut staged_files: Vec<(PathBuf, PathBuf, Option<Vec<u8>>)> = Vec::new();
         let stage_res: Result<()> = (|| {
@@ -453,8 +461,30 @@ impl RegistryStore {
             return Err(e);
         }
 
-        // Phase 3: Commit into a single MongrelDB transaction, then atomically swap staged files.
+        // Phase 3: Rename all staged ledger files BEFORE committing the DB transaction.
+        // If ANY rename fails, roll back already-renamed ledger files (propagating any
+        // rollback error), clean up remaining temp files, and abort with ZERO DB writes!
         self.invalidate_ledger_sync_digest();
+        for (renamed_count, (final_path, tmp_path, _)) in staged_files.iter().enumerate() {
+            if let Err(e) = rename_fn(tmp_path, final_path) {
+                let rollback_errs = restore_ledger_snapshots(&staged_files, renamed_count);
+                for (_, rem_tmp, _) in staged_files.iter().skip(renamed_count) {
+                    let _ = fs::remove_file(rem_tmp);
+                }
+                self.invalidate_ledger_sync_digest();
+                if rollback_errs.is_empty() {
+                    return Err(e.into());
+                }
+                return Err(TrialDbError::Validation(format!(
+                    "ledger rename failed ({e}); additionally rollback encountered errors: {}",
+                    rollback_errs.join("; ")
+                )));
+            }
+        }
+
+        // Phase 4: Commit into a single MongrelDB transaction + flush affected tables.
+        // If DB commit or flush fails, roll back ALL renamed ledger files (propagating
+        // any rollback error) so DB and ledgers stay strictly consistent!
         let run_cells: Vec<_> = batch.runs.iter().map(run_to_cells).collect();
         let ckpt_cells: Vec<_> = batch.checkpoints.iter().map(checkpoint_to_cells).collect();
         let trace_cells: Vec<_> = batch
@@ -511,32 +541,15 @@ impl RegistryStore {
             Ok(())
         })();
         if let Err(e) = db_res {
-            for (_, tmp_path, _) in &staged_files {
-                let _ = fs::remove_file(tmp_path);
+            let rollback_errs = restore_ledger_snapshots(&staged_files, staged_files.len());
+            self.invalidate_ledger_sync_digest();
+            if rollback_errs.is_empty() {
+                return Err(e);
             }
-            return Err(e);
-        }
-
-        for (renamed_count, (final_path, tmp_path, _)) in staged_files.iter().enumerate() {
-            if let Err(e) = fs::rename(tmp_path, final_path) {
-                // Roll back any already-renamed ledger files from pre-commit snapshots and
-                // clean up remaining staged temp files so canonical ledgers stay consistent.
-                for (prev_final, _, prev_bytes) in staged_files.iter().take(renamed_count) {
-                    match prev_bytes {
-                        Some(bytes) => {
-                            let _ = fs::write(prev_final, bytes);
-                        }
-                        None => {
-                            let _ = fs::remove_file(prev_final);
-                        }
-                    }
-                }
-                for (_, rem_tmp, _) in staged_files.iter().skip(renamed_count) {
-                    let _ = fs::remove_file(rem_tmp);
-                }
-                self.invalidate_ledger_sync_digest();
-                return Err(e.into());
-            }
+            return Err(TrialDbError::Validation(format!(
+                "database commit failed ({e}); additionally ledger rollback encountered errors: {}",
+                rollback_errs.join("; ")
+            )));
         }
 
         self.update_ledger_sync_digest_if_synced(was_in_sync)?;
@@ -1011,6 +1024,30 @@ fn stage_jsonl_tmp<T: Serialize>(
         f.sync_all()?;
     }
     Ok((final_path.to_path_buf(), tmp_path, pre_commit_snapshot))
+}
+
+fn restore_ledger_snapshots(
+    staged_files: &[(PathBuf, PathBuf, Option<Vec<u8>>)],
+    count: usize,
+) -> Vec<String> {
+    let mut errs = Vec::new();
+    for (prev_final, _, prev_bytes) in staged_files.iter().take(count) {
+        match prev_bytes {
+            Some(bytes) => {
+                if let Err(err) = fs::write(prev_final, bytes) {
+                    errs.push(format!("restore {}: {err}", prev_final.display()));
+                }
+            }
+            None => {
+                if prev_final.exists() {
+                    if let Err(err) = fs::remove_file(prev_final) {
+                        errs.push(format!("remove {}: {err}", prev_final.display()));
+                    }
+                }
+            }
+        }
+    }
+    errs
 }
 
 fn validate_unique_keys<'a>(table: &str, keys: impl Iterator<Item = &'a str>) -> Result<()> {
@@ -1747,5 +1784,149 @@ fn arrow_cell_to_display(arr: &dyn Array, row: usize) -> String {
             .map(|a| String::from_utf8_lossy(a.value(row)).to_string())
             .unwrap_or_else(|| "NULL".into()),
         _ => format!("{:?}", arr.data_type()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[tokio::test]
+    async fn commit_batch_rename_failure_rolls_back_ledger_and_leaves_zero_db_writes() {
+        let dir = tempdir().unwrap();
+        let db_dir = dir.path().join("db");
+        let ledger_dir = dir.path().join("ledger");
+        let store = RegistryStore::open_or_create(&db_dir, &ledger_dir)
+            .await
+            .unwrap();
+
+        // Seed one initial committed run so runs.jsonl exists with known pre-commit bytes.
+        let initial_run = RunRecord {
+            run_id: "initial_committed_run".into(),
+            created_at: "2026-12-27T13:00:00Z".into(),
+            model_family: "bolt_e4b".into(),
+            git_sha: "5f49feb4".into(),
+            gpu_host: "h100-test".into(),
+            stage: "stage1".into(),
+            parent_run_id: None,
+            parent_ckpt_id: None,
+            license_tier: "commercial_clean".into(),
+            config_hash: String::new(),
+            lora_scope: None,
+            lora_r: None,
+            freeze_mlp_lora: None,
+            merge_init: None,
+            oscar: None,
+            lr: Some(5e-6),
+            steps: Some(10),
+            direct_eos: None,
+            onset_ce: None,
+            short_qa_eos: None,
+            long_ans_anti_eos_w: None,
+            long_ans_anti_eos_min_w: None,
+            multihop_w: None,
+            gate_kl_w: None,
+            gate_kl_evid_only: None,
+            brier_w: None,
+            tok2m_w: None,
+            priv_kl: None,
+            same_rag_kl: None,
+            abs_cap: None,
+            dataset_mix: Some("initial_mix".into()),
+            dataset_sha256: None,
+            cli_flags_json: "{}".into(),
+            status: "completed".into(),
+            notes: "Pre-commit seed run".into(),
+        };
+        store.upsert_run(initial_run).unwrap();
+        let runs_before = fs::read(ledger_dir.join(RUNS_LEDGER)).unwrap();
+
+        // Prepare a 2-table batch (new run + new checkpoint). Let the FIRST rename
+        // (runs.jsonl) genuinely succeed on disk, then fail the SECOND rename (checkpoints.jsonl)
+        // by creating a real non-empty directory obstacle at checkpoints.jsonl!
+        let mut failed_run = store.load_runs_via_sql(None).await.unwrap()[0].clone();
+        failed_run.run_id = "should_never_commit_run".into();
+        failed_run.config_hash = String::new();
+        let failed_ckpt = CheckpointRecord {
+            ckpt_id: "should_never_commit_run_ckpt10".into(),
+            run_id: "should_never_commit_run".into(),
+            step: 10,
+            gencap_pass: Some(36),
+            gencap_total: Some(40),
+            s1_leaks: None,
+            s1_total: None,
+            l120_sym: Some(0.35),
+            l120_ans: None,
+            l120_abs: None,
+            hp100_f1: None,
+            hp100_em: None,
+            hp100_hit: None,
+            hp100_words: None,
+            hp500_f1: None,
+            hp500_em: None,
+            hp500_hit: None,
+            hp500_words: None,
+            wu25_overall: None,
+            wu25_non_abs: None,
+            wu25_abs: None,
+            wu25_fa: None,
+            wu25_multi_session: None,
+            wu25_ku: None,
+            wu25_pref: None,
+            wu25_ss_a: None,
+            wu25_ss_u: None,
+            wu25_temp: None,
+            multihop_applied: None,
+            multihop_i_ab: None,
+            brier_ins: None,
+            brier_hp: None,
+            brier_pc: None,
+            gkl: None,
+            pkl: None,
+            telemetry_json: "{}".into(),
+        };
+        let batch = StagedBatch {
+            runs: vec![failed_run],
+            checkpoints: vec![failed_ckpt],
+            failure_traces: Vec::new(),
+            retired_hypotheses: Vec::new(),
+        };
+
+        let mut call_idx = 0usize;
+        let err = store
+            .commit_batch_with_renamer(batch, |src, dst| {
+                call_idx += 1;
+                if call_idx == 2 {
+                    // Create a real non-empty directory at dst so real OS fs::rename fails!
+                    fs::create_dir_all(dst)?;
+                    fs::write(dst.join("blocker"), b"nonempty")?;
+                }
+                fs::rename(src, dst)
+            })
+            .expect_err("second rename against non-empty directory MUST fail");
+        assert!(!err.to_string().is_empty());
+
+        // 1. runs.jsonl MUST be rolled back byte-for-byte to pre-commit bytes!
+        assert_eq!(
+            fs::read(ledger_dir.join(RUNS_LEDGER)).unwrap(),
+            runs_before,
+            "runs.jsonl must be restored byte-for-byte after second rename failure"
+        );
+        // 2. MongrelDB MUST contain ZERO rows from the failed batch!
+        let db_runs = store.load_runs_via_sql(None).await.unwrap();
+        assert_eq!(db_runs.len(), 1);
+        assert_eq!(db_runs[0].run_id, "initial_committed_run");
+        assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+        // 3. Zero leftover .tmp files in ledger_dir!
+        let leftover_tmps: Vec<_> = fs::read_dir(&ledger_dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(
+            leftover_tmps.is_empty(),
+            "no leftover .tmp files allowed after failed commit_batch"
+        );
     }
 }

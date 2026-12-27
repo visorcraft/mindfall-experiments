@@ -33,6 +33,14 @@ const WU25_INVALID_COUNT_KEYS: &[&str] = &[
     "invalid",
     "wu25_judge_invalid",
 ];
+const WU25_PREFIXED_COUNT_KEYS: &[&str] = &[
+    "wu25_n",
+    "wu25_n_total",
+    "wu25_n_valid",
+    "wu25_n_valid_judgments",
+    "wu25_n_invalid",
+    "wu25_judge_invalid",
+];
 
 fn has_flat_wu25_keys(val: &JsonValue) -> bool {
     json_f64(val, &["wu25_overall", "overall_accuracy"]).is_some()
@@ -132,7 +140,7 @@ fn is_wu25_count_telemetry_key(lower: &str) -> bool {
     WU25_TOTAL_COUNT_KEYS.contains(&lower)
         || WU25_VALID_COUNT_KEYS.contains(&lower)
         || WU25_INVALID_COUNT_KEYS.contains(&lower)
-        || lower.starts_with("wu25_n")
+        || WU25_PREFIXED_COUNT_KEYS.contains(&lower)
 }
 
 /// Fail closed if untrusted generic `telemetry_json` attempts to inject Wu 2025 /
@@ -294,7 +302,7 @@ fn validate_checkpoint_record_wu25(
         let lower = k.to_ascii_lowercase();
         is_wu25_score_telemetry_key(&lower)
             && !WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
-            && !lower.starts_with("wu25_n")
+            && !WU25_PREFIXED_COUNT_KEYS.contains(&lower.as_str())
     });
     if !checkpoint_has_any_wu25(ckpt) && !has_telemetry_wu25 {
         return Ok(());
@@ -758,8 +766,8 @@ fn apply_train_summary_to_checkpoint(ckpt: &mut CheckpointRecord, val: &JsonValu
             if is_wu25_score_telemetry_key(&lower)
                 || WU25_VALID_COUNT_KEYS.contains(&lower.as_str())
                 || WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
+                || WU25_PREFIXED_COUNT_KEYS.contains(&lower.as_str())
                 || matches!(lower.as_str(), "n_total" | "n_questions")
-                || lower.starts_with("wu25_n")
             {
                 return Err(TrialDbError::Validation(format!(
                     "train_summary: refusing untrusted Wu 2025 score or completeness count key '{k}'"
