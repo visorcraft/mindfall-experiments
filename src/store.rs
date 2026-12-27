@@ -427,7 +427,33 @@ impl RegistryStore {
 
         validate_cross_record_integrity(&candidate_runs, &candidate_ckpts, &candidate_traces)?;
 
-        // Phase 2: All checks passed — commit into a single MongrelDB transaction + atomic ledger writes.
+        // Phase 2: Stage and fsync ALL temporary ledger files BEFORE modifying live DB or ledgers,
+        // and snapshot pre-commit ledger contents in memory so any rename error rolls back cleanly.
+        fs::create_dir_all(&self.ledger_dir)?;
+        let mut staged_files: Vec<(PathBuf, PathBuf, Option<Vec<u8>>)> = Vec::new();
+        let stage_res: Result<()> = (|| {
+            if !batch.runs.is_empty() {
+                staged_files.push(stage_jsonl_tmp(&runs_path, &candidate_runs)?);
+            }
+            if !batch.checkpoints.is_empty() {
+                staged_files.push(stage_jsonl_tmp(&ckpts_path, &candidate_ckpts)?);
+            }
+            if !batch.failure_traces.is_empty() {
+                staged_files.push(stage_jsonl_tmp(&traces_path, &candidate_traces)?);
+            }
+            if !batch.retired_hypotheses.is_empty() {
+                staged_files.push(stage_jsonl_tmp(&hyps_path, &candidate_hyps)?);
+            }
+            Ok(())
+        })();
+        if let Err(e) = stage_res {
+            for (_, tmp_path, _) in &staged_files {
+                let _ = fs::remove_file(tmp_path);
+            }
+            return Err(e);
+        }
+
+        // Phase 3: Commit into a single MongrelDB transaction, then atomically swap staged files.
         self.invalidate_ledger_sync_digest();
         let run_cells: Vec<_> = batch.runs.iter().map(run_to_cells).collect();
         let ckpt_cells: Vec<_> = batch.checkpoints.iter().map(checkpoint_to_cells).collect();
@@ -442,49 +468,75 @@ impl RegistryStore {
             .map(retired_hypothesis_to_cells)
             .collect();
 
-        self.db.transaction(|txn| {
-            for cells in &run_cells {
-                txn.upsert("runs", cells.clone(), UpsertAction::DoUpdate(cells.clone()))?;
+        let db_res: Result<()> = (|| {
+            self.db.transaction(|txn| {
+                for cells in &run_cells {
+                    txn.upsert("runs", cells.clone(), UpsertAction::DoUpdate(cells.clone()))?;
+                }
+                for cells in &ckpt_cells {
+                    txn.upsert(
+                        "checkpoints",
+                        cells.clone(),
+                        UpsertAction::DoUpdate(cells.clone()),
+                    )?;
+                }
+                for cells in &trace_cells {
+                    txn.upsert(
+                        "failure_traces",
+                        cells.clone(),
+                        UpsertAction::DoUpdate(cells.clone()),
+                    )?;
+                }
+                for cells in &hyp_cells {
+                    txn.upsert(
+                        "retired_hypotheses",
+                        cells.clone(),
+                        UpsertAction::DoUpdate(cells.clone()),
+                    )?;
+                }
+                Ok(())
+            })?;
+            if !batch.runs.is_empty() {
+                let _ = self.db.flush_table("runs")?;
             }
-            for cells in &ckpt_cells {
-                txn.upsert(
-                    "checkpoints",
-                    cells.clone(),
-                    UpsertAction::DoUpdate(cells.clone()),
-                )?;
+            if !batch.checkpoints.is_empty() {
+                let _ = self.db.flush_table("checkpoints")?;
             }
-            for cells in &trace_cells {
-                txn.upsert(
-                    "failure_traces",
-                    cells.clone(),
-                    UpsertAction::DoUpdate(cells.clone()),
-                )?;
+            if !batch.failure_traces.is_empty() {
+                let _ = self.db.flush_table("failure_traces")?;
             }
-            for cells in &hyp_cells {
-                txn.upsert(
-                    "retired_hypotheses",
-                    cells.clone(),
-                    UpsertAction::DoUpdate(cells.clone()),
-                )?;
+            if !batch.retired_hypotheses.is_empty() {
+                let _ = self.db.flush_table("retired_hypotheses")?;
             }
             Ok(())
-        })?;
+        })();
+        if let Err(e) = db_res {
+            for (_, tmp_path, _) in &staged_files {
+                let _ = fs::remove_file(tmp_path);
+            }
+            return Err(e);
+        }
 
-        if !batch.runs.is_empty() {
-            let _ = self.db.flush_table("runs")?;
-            write_jsonl_atomic(&runs_path, &candidate_runs)?;
-        }
-        if !batch.checkpoints.is_empty() {
-            let _ = self.db.flush_table("checkpoints")?;
-            write_jsonl_atomic(&ckpts_path, &candidate_ckpts)?;
-        }
-        if !batch.failure_traces.is_empty() {
-            let _ = self.db.flush_table("failure_traces")?;
-            write_jsonl_atomic(&traces_path, &candidate_traces)?;
-        }
-        if !batch.retired_hypotheses.is_empty() {
-            let _ = self.db.flush_table("retired_hypotheses")?;
-            write_jsonl_atomic(&hyps_path, &candidate_hyps)?;
+        for (renamed_count, (final_path, tmp_path, _)) in staged_files.iter().enumerate() {
+            if let Err(e) = fs::rename(tmp_path, final_path) {
+                // Roll back any already-renamed ledger files from pre-commit snapshots and
+                // clean up remaining staged temp files so canonical ledgers stay consistent.
+                for (prev_final, _, prev_bytes) in staged_files.iter().take(renamed_count) {
+                    match prev_bytes {
+                        Some(bytes) => {
+                            let _ = fs::write(prev_final, bytes);
+                        }
+                        None => {
+                            let _ = fs::remove_file(prev_final);
+                        }
+                    }
+                }
+                for (_, rem_tmp, _) in staged_files.iter().skip(renamed_count) {
+                    let _ = fs::remove_file(rem_tmp);
+                }
+                self.invalidate_ledger_sync_digest();
+                return Err(e.into());
+            }
         }
 
         self.update_ledger_sync_digest_if_synced(was_in_sync)?;
@@ -924,6 +976,41 @@ fn validate_safe_db_dir(db_dir: &Path, ledger_dir: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn stage_jsonl_tmp<T: Serialize>(
+    final_path: &Path,
+    records: &[T],
+) -> Result<(PathBuf, PathBuf, Option<Vec<u8>>)> {
+    let pre_commit_snapshot = if final_path.is_file() {
+        Some(fs::read(final_path)?)
+    } else {
+        None
+    };
+    let mut buf = String::new();
+    for rec in records {
+        buf.push_str(&serde_json::to_string(rec)?);
+        buf.push('\n');
+    }
+    let tmp_name = format!(
+        ".{}.batch.{}.tmp",
+        final_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("ledger"),
+        std::process::id()
+    );
+    let tmp_path = final_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(tmp_name);
+    {
+        use std::io::Write;
+        let mut f = fs::File::create(&tmp_path)?;
+        f.write_all(buf.as_bytes())?;
+        f.sync_all()?;
+    }
+    Ok((final_path.to_path_buf(), tmp_path, pre_commit_snapshot))
 }
 
 fn validate_unique_keys<'a>(table: &str, keys: impl Iterator<Item = &'a str>) -> Result<()> {

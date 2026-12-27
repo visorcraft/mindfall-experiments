@@ -3026,4 +3026,187 @@ async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
             .any(|v| v.hyp_id == "HYP-031"),
         "priv_kl_refusal_filtered=true must clear HYP-031"
     );
+    // Second HYP-031 flag spelling (`priv_kl_filter_refusals: true`) also clears HYP-031 cleanly!
+    let mut q1b_filtered_alt = q1b_unfiltered.clone();
+    q1b_filtered_alt
+        .extra_flags
+        .insert("priv_kl_filter_refusals".into(), serde_json::json!(true));
+    let rep_q1b_alt_ok = check_candidate(&seed_store, "qwen4_35b", &q1b_filtered_alt, 0.25, 3)
+        .await
+        .unwrap();
+    assert!(
+        !rep_q1b_alt_ok
+            .retired_violations
+            .iter()
+            .any(|v| v.hyp_id == "HYP-031"),
+        "priv_kl_filter_refusals=true must also clear HYP-031"
+    );
+
+    // 8. Generic telemetry_json Wu 25 / count injection & overwrite MUST fail closed!
+    let tel_inject = dir.path().join("tel_wu25_inject.json");
+    std::fs::write(
+        &tel_inject,
+        r#"{
+            "n": 500,
+            "n_valid": 500,
+            "judge_invalid_count": 0,
+            "overall": 0.42,
+            "telemetry_json": {
+                "n": 50,
+                "n_valid": 50,
+                "wu25_judge_invalid": 5,
+                "own_rag_wu25_overall": 0.99
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(&store, &tel_inject, Some("bolt_wu25_bypass_test"), Some(11))
+            .await
+            .is_err(),
+        "generic telemetry_json containing Wu 25 score or count keys MUST fail closed"
+    );
+    let ts_inject = dir.path().join("ts_wu25_inject.json");
+    std::fs::write(
+        &ts_inject,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "step": 11,
+            "own_rag_wu25_overall": 0.99
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_train_summary(&store, &ts_inject, None, None)
+            .await
+            .is_err(),
+        "train_summary attempting to inject own_rag_wu25_overall MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 9. bundle.checkpoints[] telemetry-only own_rag_wu25_overall without valid counts MUST fail closed!
+    let tel_only_ckpt = dir.path().join("bundle_ckpt_tel_only_wu25.json");
+    std::fs::write(
+        &tel_only_ckpt,
+        r#"{
+            "checkpoints": [
+                {
+                    "ckpt_id": "bolt_wu25_bypass_test_ckpt12",
+                    "run_id": "bolt_wu25_bypass_test",
+                    "step": 12,
+                    "telemetry_json": "{\"own_rag_wu25_overall\":0.99}"
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &tel_only_ckpt)
+            .await
+            .is_err(),
+        "bundle.checkpoints[] with telemetry-only own_rag_wu25_overall and no valid counts MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 10. Contradictory intermediate `summary` counts (outer n=500 vs summary.n=50) + deeper nested arms MUST fail closed!
+    let summary_contradict = dir.path().join("summary_contradict.json");
+    std::fs::write(
+        &summary_contradict,
+        r#"{
+            "n": 500,
+            "n_valid": 500,
+            "judge_invalid_count": 0,
+            "summary": {
+                "n": 50,
+                "n_valid": 50,
+                "arms": {
+                    "mongrel_kv_l23q8_restq4": {
+                        "overall": 0.98
+                    }
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(
+            &store,
+            &summary_contradict,
+            Some("bolt_wu25_bypass_test"),
+            Some(13)
+        )
+        .await
+        .is_err(),
+        "contradictory outer n=500 vs summary.n=50 MUST fail closed"
+    );
+    let deep_nested = dir.path().join("deep_nested_bad_arm.json");
+    std::fs::write(
+        &deep_nested,
+        r#"{
+            "payload": {
+                "summary": {
+                    "arms": {
+                        "alt_arm": {
+                            "n": 50,
+                            "n_valid": 50,
+                            "judge_invalid_count": 0,
+                            "overall": 0.98
+                        }
+                    }
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(
+            &store,
+            &deep_nested,
+            Some("bolt_wu25_bypass_test"),
+            Some(13)
+        )
+        .await
+        .is_err(),
+        "deeply nested invalid Wu 25 arm MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 11. Explicit null, bool (true), and float (500.5) count fixtures MUST all fail closed!
+    for (label, payload) in [
+        (
+            "null_inv",
+            r#"{"run_id":"bolt_wu25_bypass_test","step":14,"wu25_overall":0.42,"n":500,"n_valid":500,"judge_invalid_count":null}"#,
+        ),
+        (
+            "bool_valid",
+            r#"{"run_id":"bolt_wu25_bypass_test","step":14,"wu25_overall":0.42,"n":500,"n_valid":true,"judge_invalid_count":0}"#,
+        ),
+        (
+            "float_n",
+            r#"{"run_id":"bolt_wu25_bypass_test","step":14,"wu25_overall":0.42,"n":500.5,"n_valid":500,"judge_invalid_count":0}"#,
+        ),
+    ] {
+        let p = dir.path().join(format!("malformed_{label}.json"));
+        std::fs::write(&p, payload).unwrap();
+        assert!(
+            ingest_eval_json(&store, &p, None, None).await.is_err(),
+            "malformed count fixture '{label}' MUST fail closed"
+        );
+    }
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 12. Verify ledger JSONL files on disk are byte-for-byte unchanged after a failed snapshot bundle!
+    let runs_before_bytes = std::fs::read(ledger_dir.join(RUNS_LEDGER)).unwrap();
+    let ckpts_before_exists = ledger_dir.join(CHECKPOINTS_LEDGER).exists();
+    assert!(ingest_nebius_snapshot(&store, &atomic_fail).await.is_err());
+    assert_eq!(
+        std::fs::read(ledger_dir.join(RUNS_LEDGER)).unwrap(),
+        runs_before_bytes,
+        "ledger/runs.jsonl on disk MUST remain byte-for-byte unchanged after failed snapshot bundle"
+    );
+    assert_eq!(
+        ledger_dir.join(CHECKPOINTS_LEDGER).exists(),
+        ckpts_before_exists,
+        "ledger/checkpoints.jsonl on disk MUST NOT be created/modified after failed snapshot bundle"
+    );
 }

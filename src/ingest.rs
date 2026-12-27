@@ -124,40 +124,92 @@ fn parse_strict_i64_from_obj(
     Ok(resolved.map(|(_, v)| v))
 }
 
-fn parse_strict_i64_group(
-    val: &JsonValue,
-    parent: Option<&JsonValue>,
-    keys: &[&str],
-    group_name: &str,
-) -> Result<Option<i64>> {
-    let local = match val.as_object() {
-        Some(obj) => parse_strict_i64_from_obj(obj, keys, group_name)?,
-        None => None,
-    };
-    let inherited = match parent.and_then(|p| p.as_object()) {
-        Some(pobj) => parse_strict_i64_from_obj(pobj, keys, group_name)?,
-        None => None,
-    };
-    match (local, inherited) {
-        (Some(a), Some(b)) if a != b => Err(TrialDbError::Validation(format!(
-            "inconsistent Wu 2025 {group_name} counts between arm ({a}) and parent ({b})"
-        ))),
-        (Some(a), _) => Ok(Some(a)),
-        (None, Some(b)) => Ok(Some(b)),
-        (None, None) => Ok(None),
-    }
+fn is_wu25_score_telemetry_key(lower: &str) -> bool {
+    lower.contains("wu25") || lower.contains("longmemeval") || lower.contains("own_rag_wu25")
 }
 
-fn validate_wu25_completeness(
-    val: &JsonValue,
-    parent: Option<&JsonValue>,
+fn is_wu25_count_telemetry_key(lower: &str) -> bool {
+    WU25_TOTAL_COUNT_KEYS.contains(&lower)
+        || WU25_VALID_COUNT_KEYS.contains(&lower)
+        || WU25_INVALID_COUNT_KEYS.contains(&lower)
+        || lower.starts_with("wu25_n")
+}
+
+/// Fail closed if untrusted generic `telemetry_json` attempts to inject Wu 2025 /
+/// LongMemEval-S scores or overwrite completeness count keys.
+fn reject_untrusted_wu25_telemetry_keys(
+    obj: &serde_json::Map<String, JsonValue>,
+    context: &str,
+) -> Result<()> {
+    for k in obj.keys() {
+        let lower = k.to_ascii_lowercase();
+        if is_wu25_score_telemetry_key(&lower) || is_wu25_count_telemetry_key(&lower) {
+            return Err(TrialDbError::Validation(format!(
+                "{context}: refusing untrusted Wu 2025 score or completeness count key '{k}' in generic telemetry"
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct AncestorWu25Counts {
+    total: Option<i64>,
+    valid: Option<i64>,
+    invalid: Option<i64>,
+}
+
+fn merge_ancestor_counts(
+    anc: AncestorWu25Counts,
+    obj: &serde_json::Map<String, JsonValue>,
+    path: &str,
+) -> Result<AncestorWu25Counts> {
+    let local_total = parse_strict_i64_from_obj(obj, WU25_TOTAL_COUNT_KEYS, "total")?;
+    let local_valid = parse_strict_i64_from_obj(obj, WU25_VALID_COUNT_KEYS, "valid")?;
+    let local_invalid = parse_strict_i64_from_obj(obj, WU25_INVALID_COUNT_KEYS, "invalid")?;
+
+    let total = match (anc.total, local_total) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(TrialDbError::Validation(format!(
+                "contradictory Wu 2025 total counts at {path}: ancestor={a} vs local={b}"
+            )));
+        }
+        (_, Some(b)) => Some(b),
+        (Some(a), None) => Some(a),
+        (None, None) => None,
+    };
+    let valid = match (anc.valid, local_valid) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(TrialDbError::Validation(format!(
+                "contradictory Wu 2025 valid counts at {path}: ancestor={a} vs local={b}"
+            )));
+        }
+        (_, Some(b)) => Some(b),
+        (Some(a), None) => Some(a),
+        (None, None) => None,
+    };
+    let invalid = match (anc.invalid, local_invalid) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(TrialDbError::Validation(format!(
+                "contradictory Wu 2025 invalid counts at {path}: ancestor={a} vs local={b}"
+            )));
+        }
+        (_, Some(b)) => Some(b),
+        (Some(a), None) => Some(a),
+        (None, None) => None,
+    };
+    Ok(AncestorWu25Counts {
+        total,
+        valid,
+        invalid,
+    })
+}
+
+fn validate_resolved_wu25_counts(
+    counts: AncestorWu25Counts,
     policy: Wu25CompletenessPolicy,
 ) -> Result<()> {
-    let n = parse_strict_i64_group(val, parent, WU25_TOTAL_COUNT_KEYS, "total")?;
-    let n_valid = parse_strict_i64_group(val, parent, WU25_VALID_COUNT_KEYS, "valid")?;
-    let inv = parse_strict_i64_group(val, parent, WU25_INVALID_COUNT_KEYS, "invalid")?;
-
-    match n {
+    match counts.total {
         Some(WU25_EXPECTED_TOTAL) => {}
         Some(other) => {
             return Err(TrialDbError::Validation(format!(
@@ -171,7 +223,7 @@ fn validate_wu25_completeness(
         }
     }
 
-    if n_valid.is_none() && inv.is_none() {
+    if counts.valid.is_none() && counts.invalid.is_none() {
         return Err(TrialDbError::Validation(format!(
             "refusing Wu 2025 / LongMemEval-S eval missing judgment validity counts (require n_valid_judgments={WU25_EXPECTED_TOTAL} and/or judge_invalid_count=0)"
         )));
@@ -182,21 +234,21 @@ fn validate_wu25_completeness(
         Wu25CompletenessPolicy::AllowSingleHistoricalInvalid => (WU25_EXPECTED_TOTAL - 1, 1),
     };
 
-    if let Some(v) = n_valid {
+    if let Some(v) = counts.valid {
         if !(min_valid..=WU25_EXPECTED_TOTAL).contains(&v) {
             return Err(TrialDbError::Validation(format!(
                 "refusing incomplete Wu 2025 / LongMemEval-S eval: n_valid_judgments={v} (expected {min_valid}..={WU25_EXPECTED_TOTAL})"
             )));
         }
     }
-    if let Some(i) = inv {
+    if let Some(i) = counts.invalid {
         if !(0..=max_invalid).contains(&i) {
             return Err(TrialDbError::Validation(format!(
                 "refusing Wu 2025 / LongMemEval-S eval with invalid judgments: judge_invalid_count={i} (max allowed {max_invalid})"
             )));
         }
     }
-    if let (Some(v), Some(i)) = (n_valid, inv) {
+    if let (Some(v), Some(i)) = (counts.valid, counts.invalid) {
         if v + i != WU25_EXPECTED_TOTAL {
             return Err(TrialDbError::Validation(format!(
                 "refusing inconsistent Wu 2025 / LongMemEval-S eval: n_valid_judgments ({v}) + judge_invalid_count ({i}) != {WU25_EXPECTED_TOTAL}"
@@ -206,24 +258,46 @@ fn validate_wu25_completeness(
     Ok(())
 }
 
+fn validate_wu25_completeness(
+    val: &JsonValue,
+    parent: Option<&JsonValue>,
+    policy: Wu25CompletenessPolicy,
+) -> Result<()> {
+    let mut anc = AncestorWu25Counts::default();
+    if let Some(pobj) = parent.and_then(|p| p.as_object()) {
+        anc = merge_ancestor_counts(anc, pobj, "parent")?;
+    }
+    let resolved = match val.as_object() {
+        Some(obj) => merge_ancestor_counts(anc, obj, "arm")?,
+        None => anc,
+    };
+    validate_resolved_wu25_counts(resolved, policy)
+}
+
 fn validate_checkpoint_record_wu25(
     ckpt: &CheckpointRecord,
     policy: Wu25CompletenessPolicy,
 ) -> Result<()> {
-    if !checkpoint_has_any_wu25(ckpt) {
-        return Ok(());
-    }
     let tel_val: JsonValue = serde_json::from_str(&ckpt.telemetry_json).map_err(|e| {
         TrialDbError::Validation(format!(
-            "checkpoint '{}' has malformed telemetry_json for Wu 2025 completeness validation: {e}",
+            "checkpoint '{}' has malformed telemetry_json: {e}",
             ckpt.ckpt_id
         ))
     })?;
-    if !tel_val.is_object() {
+    let Some(tel_obj) = tel_val.as_object() else {
         return Err(TrialDbError::Validation(format!(
-            "checkpoint '{}' telemetry_json must be a JSON object with verified Wu 2025 counts",
+            "checkpoint '{}' telemetry_json must be a JSON object",
             ckpt.ckpt_id
         )));
+    };
+    let has_telemetry_wu25 = tel_obj.keys().any(|k| {
+        let lower = k.to_ascii_lowercase();
+        is_wu25_score_telemetry_key(&lower)
+            && !WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
+            && !lower.starts_with("wu25_n")
+    });
+    if !checkpoint_has_any_wu25(ckpt) && !has_telemetry_wu25 {
+        return Ok(());
     }
     validate_wu25_completeness(&tel_val, None, policy).map_err(|e| {
         TrialDbError::Validation(format!(
@@ -233,27 +307,91 @@ fn validate_checkpoint_record_wu25(
     })
 }
 
-fn validate_all_nested_wu25_arms(val: &JsonValue, policy: Wu25CompletenessPolicy) -> Result<()> {
-    for arms_container in [
-        val.get("arms"),
-        val.get("summary").and_then(|s| s.get("arms")),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        if let Some(arms_map) = arms_container.as_object() {
-            for (arm_name, arm_val) in arms_map {
-                if has_wu25_judge_arm_keys(arm_val) || has_flat_wu25_keys(arm_val) {
-                    validate_wu25_completeness(arm_val, Some(val), policy).map_err(|e| {
-                        TrialDbError::Validation(format!(
-                            "nested Wu 2025 arm '{arm_name}' failed completeness guard: {e}"
-                        ))
-                    })?;
+fn subtree_has_nested_wu25_arms(node: &JsonValue) -> bool {
+    match node {
+        JsonValue::Object(obj) => {
+            if let Some(arms_map) = obj.get("arms").and_then(|v| v.as_object()) {
+                for arm_val in arms_map.values() {
+                    if has_wu25_judge_arm_keys(arm_val)
+                        || has_flat_wu25_keys(arm_val)
+                        || subtree_has_nested_wu25_arms(arm_val)
+                    {
+                        return true;
+                    }
                 }
             }
+            for (k, v) in obj {
+                if matches!(
+                    k.as_str(),
+                    "arms" | "by_type" | "by_question_type" | "paired_comparisons"
+                ) {
+                    continue;
+                }
+                if subtree_has_nested_wu25_arms(v) {
+                    return true;
+                }
+            }
+            false
         }
+        JsonValue::Array(arr) => arr.iter().any(subtree_has_nested_wu25_arms),
+        _ => false,
     }
-    Ok(())
+}
+
+fn validate_all_nested_wu25_arms_recursive(
+    node: &JsonValue,
+    anc: AncestorWu25Counts,
+    path: &str,
+    policy: Wu25CompletenessPolicy,
+) -> Result<()> {
+    match node {
+        JsonValue::Object(obj) => {
+            if !subtree_has_nested_wu25_arms(node) {
+                return Ok(());
+            }
+            let cur = merge_ancestor_counts(anc, obj, path)?;
+            if let Some(arms_map) = obj.get("arms").and_then(|v| v.as_object()) {
+                for (arm_name, arm_val) in arms_map {
+                    let arm_path = format!("{path}.arms.{arm_name}");
+                    if has_wu25_judge_arm_keys(arm_val) || has_flat_wu25_keys(arm_val) {
+                        let arm_counts = match arm_val.as_object() {
+                            Some(aobj) => merge_ancestor_counts(cur, aobj, &arm_path)?,
+                            None => cur,
+                        };
+                        validate_resolved_wu25_counts(arm_counts, policy).map_err(|e| {
+                            TrialDbError::Validation(format!(
+                                "nested Wu 2025 arm '{arm_path}' failed completeness guard: {e}"
+                            ))
+                        })?;
+                    }
+                    validate_all_nested_wu25_arms_recursive(arm_val, cur, &arm_path, policy)?;
+                }
+            }
+            for (k, v) in obj {
+                if matches!(
+                    k.as_str(),
+                    "arms" | "by_type" | "by_question_type" | "paired_comparisons"
+                ) {
+                    continue;
+                }
+                let child_path = format!("{path}.{k}");
+                validate_all_nested_wu25_arms_recursive(v, cur, &child_path, policy)?;
+            }
+            Ok(())
+        }
+        JsonValue::Array(arr) => {
+            for (i, item) in arr.iter().enumerate() {
+                let item_path = format!("{path}[{i}]");
+                validate_all_nested_wu25_arms_recursive(item, anc, &item_path, policy)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn validate_all_nested_wu25_arms(val: &JsonValue, policy: Wu25CompletenessPolicy) -> Result<()> {
+    validate_all_nested_wu25_arms_recursive(val, AncestorWu25Counts::default(), "root", policy)
 }
 
 /// In-memory staging overlay for two-phase atomic snapshot ingestion.
@@ -612,12 +750,49 @@ fn apply_train_summary_to_checkpoint(ckpt: &mut CheckpointRecord, val: &JsonValu
     }
 
     // Merge sanitized scalar telemetry subset into existing telemetry_json
-    // (dropping any local path/IP/token keys while preserving prior eval metadata).
+    // (dropping any local path/IP/token keys while preserving prior eval metadata
+    // and rejecting any untrusted Wu 2025 metric or completeness count injection).
+    if let Some(raw_obj) = val.as_object() {
+        for k in raw_obj.keys() {
+            let lower = k.to_ascii_lowercase();
+            if is_wu25_score_telemetry_key(&lower)
+                || WU25_VALID_COUNT_KEYS.contains(&lower.as_str())
+                || WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
+                || matches!(lower.as_str(), "n_total" | "n_questions")
+                || lower.starts_with("wu25_n")
+            {
+                return Err(TrialDbError::Validation(format!(
+                    "train_summary: refusing untrusted Wu 2025 score or completeness count key '{k}'"
+                )));
+            }
+        }
+        if let Some(nested_tel) = raw_obj.get("telemetry_json") {
+            let parsed_nested: JsonValue = match nested_tel {
+                JsonValue::String(s) => serde_json::from_str(s)?,
+                JsonValue::Object(_) => nested_tel.clone(),
+                other => {
+                    return Err(TrialDbError::Validation(format!(
+                        "train_summary telemetry_json must be a JSON object or JSON object string, got {other}"
+                    )));
+                }
+            };
+            let nested_obj = parsed_nested.as_object().ok_or_else(|| {
+                TrialDbError::Validation(
+                    "train_summary telemetry_json must be a JSON object".into(),
+                )
+            })?;
+            reject_untrusted_wu25_telemetry_keys(nested_obj, "train_summary.telemetry_json")?;
+        }
+    }
     let sanitized = sanitize_telemetry_json(val);
     let mut merged_tel: serde_json::Map<String, JsonValue> =
         serde_json::from_str(&ckpt.telemetry_json).unwrap_or_default();
     if let Some(new_obj) = sanitized.as_object() {
         for (k, v) in new_obj {
+            let lower = k.to_ascii_lowercase();
+            if is_wu25_score_telemetry_key(&lower) || is_wu25_count_telemetry_key(&lower) {
+                continue;
+            }
             merged_tel.insert(k.clone(), v.clone());
         }
     }
@@ -932,22 +1107,31 @@ fn apply_eval_value_to_checkpoint(
     apply_wu25_judge_json_with_policy(ckpt, val, policy)?;
 
     if let Some(tel_val) = val.get("telemetry_json") {
-        let parsed_tel: Option<JsonValue> = match tel_val {
-            JsonValue::String(s) => serde_json::from_str(s).ok(),
-            JsonValue::Object(_) => Some(tel_val.clone()),
-            _ => None,
-        };
-        if let Some(obj_val) = parsed_tel {
-            let sanitized = sanitize_telemetry_json(&obj_val);
-            let mut merged_tel: serde_json::Map<String, JsonValue> =
-                serde_json::from_str(&ckpt.telemetry_json).unwrap_or_default();
-            if let Some(new_obj) = sanitized.as_object() {
-                for (k, v) in new_obj {
-                    merged_tel.insert(k.clone(), v.clone());
-                }
+        let parsed_tel: JsonValue = match tel_val {
+            JsonValue::String(s) => serde_json::from_str(s).map_err(|e| {
+                TrialDbError::Validation(format!("eval telemetry_json is malformed JSON: {e}"))
+            })?,
+            JsonValue::Object(_) => tel_val.clone(),
+            other => {
+                return Err(TrialDbError::Validation(format!(
+                    "eval telemetry_json must be a JSON object or JSON object string, got {other}"
+                )));
             }
-            ckpt.telemetry_json = serde_json::to_string(&merged_tel)?;
+        };
+        let tel_obj = parsed_tel.as_object().ok_or_else(|| {
+            TrialDbError::Validation("eval telemetry_json must be a JSON object".into())
+        })?;
+        reject_untrusted_wu25_telemetry_keys(tel_obj, "eval.telemetry_json")?;
+
+        let sanitized = sanitize_telemetry_json(&parsed_tel);
+        let mut merged_tel: serde_json::Map<String, JsonValue> =
+            serde_json::from_str(&ckpt.telemetry_json).unwrap_or_default();
+        if let Some(new_obj) = sanitized.as_object() {
+            for (k, v) in new_obj {
+                merged_tel.insert(k.clone(), v.clone());
+            }
         }
+        ckpt.telemetry_json = serde_json::to_string(&merged_tel)?;
     }
 
     Ok(())
@@ -2218,8 +2402,9 @@ fn apply_wu25_judge_json_with_policy(
     val: &JsonValue,
     policy: Wu25CompletenessPolicy,
 ) -> Result<bool> {
-    // Always validate ALL nested Wu 2025 arms BEFORE checking root-level keys so
-    // valid root fields can NEVER short-circuit validation of an invalid nested arm.
+    // Always recursively validate ALL nested Wu 2025 arms AND intermediate container
+    // counts BEFORE checking root-level keys so valid root fields can NEVER
+    // short-circuit validation of an invalid or contradictory nested arm.
     validate_all_nested_wu25_arms(val, policy)?;
 
     let root_touched = apply_wu25_judge_arm_with_policy(ckpt, val, None, policy)?;
@@ -2231,7 +2416,7 @@ fn apply_wu25_judge_json_with_policy(
         .filter(|s| s.get("arms").is_some())
         .unwrap_or(val);
     if let Some(arm) = extract_primary_kv_arm(arms_holder) {
-        return apply_wu25_judge_arm_with_policy(ckpt, arm, Some(val), policy);
+        return apply_wu25_judge_arm_with_policy(ckpt, arm, Some(arms_holder), policy);
     }
     Ok(false)
 }
