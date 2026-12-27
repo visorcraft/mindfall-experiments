@@ -11,6 +11,48 @@ pub const VALID_MODEL_FAMILIES: &[&str] = &["bolt_e4b", "qwen4_35b", "cascade3_3
 pub const VALID_STAGES: &[&str] = &["stage1", "stage2_dpo", "eval_only"];
 pub const VALID_LICENSE_TIERS: &[&str] = &["commercial_clean", "research_only_squad2"];
 
+/// Canonical per-model partitions `(slug, canonical_model_family)`.
+pub const MODEL_PARTITIONS: &[(&str, &str)] = &[
+    ("bolt", "bolt_e4b"),
+    ("qwen4", "qwen4_35b"),
+    ("cascade3", "cascade3_30b"),
+];
+
+/// Resolve a short model slug (`bolt`, `qwen4`, `cascade3`) or canonical
+/// `model_family` (`bolt_e4b`, `qwen4_35b`, `cascade3_30b`) into its canonical
+/// `model_family` identifier.
+pub fn parse_model_family_alias(input: &str) -> Result<&'static str> {
+    match input.trim().to_ascii_lowercase().as_str() {
+        "bolt" | "bolt_e4b" => Ok("bolt_e4b"),
+        "qwen4" | "qwen4_35b" => Ok("qwen4_35b"),
+        "cascade3" | "cascade3_30b" => Ok("cascade3_30b"),
+        other => Err(TrialDbError::Validation(format!(
+            "invalid model_family '{other}' (expected one of {VALID_MODEL_FAMILIES:?} or slugs [\"bolt\", \"qwen4\", \"cascade3\"])"
+        ))),
+    }
+}
+
+/// Map a model family (or slug) to its directory slug (`bolt`, `qwen4`, `cascade3`).
+pub fn model_family_slug(input: &str) -> Result<&'static str> {
+    let canonical = parse_model_family_alias(input)?;
+    for (slug, fam) in MODEL_PARTITIONS {
+        if *fam == canonical {
+            return Ok(slug);
+        }
+    }
+    unreachable!("all canonical model families have a partition slug")
+}
+
+/// Human-readable display title for each model family.
+pub fn model_family_display_name(input: &str) -> &'static str {
+    match parse_model_family_alias(input).unwrap_or("bolt_e4b") {
+        "bolt_e4b" => "Nemotron-3.5-Bolt-E4B",
+        "qwen4_35b" => "Qwen4-35B-A3B",
+        "cascade3_30b" => "Cascade 3-30B-A3B",
+        _ => "Unknown",
+    }
+}
+
 /// Typed hyperparameter configuration used for canonical `config_hash`
 /// generation, causal knob diffing, and pre-launch dedup / micro-sweep checks.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

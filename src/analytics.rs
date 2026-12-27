@@ -1,9 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{Result, TrialDbError};
-use crate::models::{RunRecord, VALID_MODEL_FAMILIES};
+use crate::error::Result;
+use crate::models::{
+    model_family_display_name, model_family_slug, parse_model_family_alias, RunRecord,
+};
 use crate::store::{col_opt_f64, col_opt_i64, col_opt_str, col_req_str, sql_escape, RegistryStore};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,13 +167,8 @@ fn fmt_opt_metric(v: Option<f64>, scale: f64, decimals: usize, suffix: &str) -> 
     }
 }
 
-fn validate_model_family(model_family: &str) -> Result<()> {
-    if !VALID_MODEL_FAMILIES.contains(&model_family) {
-        return Err(TrialDbError::Validation(format!(
-            "invalid model_family '{model_family}' (expected one of {VALID_MODEL_FAMILIES:?})"
-        )));
-    }
-    Ok(())
+fn normalize_model_family(model_family: &str) -> Result<&'static str> {
+    parse_model_family_alias(model_family)
 }
 
 /// Compute `parent -> child` causal effects directly via MongrelDB DataFusion SQL
@@ -179,10 +178,11 @@ pub async fn compute_effects(
     model_family: Option<&str>,
     knob_filter: Option<&str>,
 ) -> Result<EffectsReport> {
-    if let Some(fam) = model_family {
-        validate_model_family(fam)?;
-    }
-    let where_clause = match model_family {
+    let normalized_family = match model_family {
+        Some(fam) => Some(normalize_model_family(fam)?),
+        None => None,
+    };
+    let where_clause = match normalized_family {
         Some(fam) => format!("WHERE c.model_family = '{}'", sql_escape(fam)),
         None => String::new(),
     };
@@ -360,7 +360,7 @@ pub async fn compute_effects(
     });
 
     Ok(EffectsReport {
-        model_filter: model_family.map(ToString::to_string),
+        model_filter: normalized_family.map(ToString::to_string),
         knob_filter: knob_filter.map(ToString::to_string),
         groups,
         edges,
@@ -429,7 +429,7 @@ pub async fn compute_pareto(
     commercial_only: bool,
     include_ungated: bool,
 ) -> Result<ParetoReport> {
-    validate_model_family(model_family)?;
+    let model_family = normalize_model_family(model_family)?;
     let tier_filter = if commercial_only {
         " AND r.license_tier = 'commercial_clean'"
     } else {
@@ -773,7 +773,7 @@ pub async fn build_panel_export(
     store: &RegistryStore,
     model_family: &str,
 ) -> Result<PanelExportReport> {
-    validate_model_family(model_family)?;
+    let model_family = normalize_model_family(model_family)?;
     let fam_sql = sql_escape(model_family);
 
     let tier_batches = store
@@ -1031,5 +1031,433 @@ impl PanelExportReport {
             ));
         }
         out
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LeaderboardRow {
+    pub run_id: String,
+    pub ckpt_id: String,
+    pub step: i64,
+    pub stage: String,
+    pub status: String,
+    pub license_tier: String,
+    pub created_at: String,
+    pub wu25_overall: Option<f64>,
+    pub wu25_non_abs: Option<f64>,
+    pub wu25_abs: Option<f64>,
+    pub wu25_fa: Option<f64>,
+    pub wu25_multi_session: Option<f64>,
+    pub wu25_temp: Option<f64>,
+    pub wu25_ku: Option<f64>,
+    pub gencap_pass: Option<i64>,
+    pub gencap_total: Option<i64>,
+    pub l120_sym: Option<f64>,
+    pub l120_ans: Option<f64>,
+    pub l120_abs: Option<f64>,
+    pub hp500_f1: Option<f64>,
+    pub hp500_hit: Option<f64>,
+    pub hp100_f1: Option<f64>,
+    pub s1_leaks: Option<i64>,
+    pub s1_total: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActiveRunSummary {
+    pub run_id: String,
+    pub status: String,
+    pub gpu_host: String,
+    pub stage: String,
+    pub lora_scope: Option<String>,
+    pub lora_r: Option<i64>,
+    pub lr: Option<f64>,
+    pub steps: Option<i64>,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LeaderboardFiles {
+    pub markdown_path: PathBuf,
+    pub csv_path: PathBuf,
+    pub jsonl_path: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LeaderboardExport {
+    pub model_family: String,
+    pub slug: String,
+    pub display_name: String,
+    pub total_runs: usize,
+    pub commercial_clean_runs: usize,
+    pub research_only_runs: usize,
+    pub total_checkpoints: usize,
+    pub total_failure_traces: usize,
+    pub total_retired_hypotheses: usize,
+    pub rows: Vec<LeaderboardRow>,
+    pub active_runs: Vec<ActiveRunSummary>,
+    pub pareto_commercial: ParetoReport,
+}
+
+fn csv_escape(field: &str) -> String {
+    if field.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\""))
+    } else {
+        field.to_string()
+    }
+}
+
+fn opt_f64_csv(v: Option<f64>) -> String {
+    v.map(|x| format!("{x:.4}")).unwrap_or_default()
+}
+
+fn opt_i64_csv(v: Option<i64>) -> String {
+    v.map(|x| x.to_string()).unwrap_or_default()
+}
+
+fn fmt_gencap(pass: Option<i64>, total: Option<i64>) -> String {
+    match (pass, total) {
+        (Some(p), Some(t)) => format!("{p}/{t}"),
+        (Some(p), None) => format!("{p}/40"),
+        _ => "—".to_string(),
+    }
+}
+
+fn fmt_s1(leaks: Option<i64>, total: Option<i64>) -> String {
+    match (leaks, total) {
+        (Some(l), Some(t)) => format!("{l}/{t}"),
+        (Some(l), None) => format!("{l}"),
+        _ => "—".to_string(),
+    }
+}
+
+/// Build a per-model leaderboard directly from the live embedded MongrelDB store
+/// via DataFusion SQL.
+pub async fn export_model_leaderboard(
+    store: &RegistryStore,
+    model_family: &str,
+) -> Result<LeaderboardExport> {
+    let canonical = normalize_model_family(model_family)?;
+    let slug = model_family_slug(canonical)?;
+    let display_name = model_family_display_name(canonical);
+    let fam_sql = sql_escape(canonical);
+
+    let tier_batches = store
+        .query_sql(&format!(
+            "SELECT license_tier, COUNT(*) AS cnt FROM runs \
+             WHERE model_family = '{fam_sql}' GROUP BY license_tier"
+        ))
+        .await?;
+    let mut commercial_clean_runs = 0usize;
+    let mut research_only_runs = 0usize;
+    for batch in &tier_batches {
+        for i in 0..batch.num_rows() {
+            let tier = col_req_str(batch, 0, i)?;
+            let cnt = col_opt_i64(batch, 1, i)?.unwrap_or(0) as usize;
+            if tier == "commercial_clean" {
+                commercial_clean_runs += cnt;
+            } else {
+                research_only_runs += cnt;
+            }
+        }
+    }
+    let total_runs = commercial_clean_runs + research_only_runs;
+
+    let rows_batches = store
+        .query_sql(&format!(
+            "SELECT \
+                r.run_id, c.ckpt_id, c.step, r.stage, r.status, r.license_tier, r.created_at, \
+                c.wu25_overall, c.wu25_non_abs, c.wu25_abs, c.wu25_fa, \
+                c.wu25_multi_session, c.wu25_temp, c.wu25_ku, \
+                c.gencap_pass, c.gencap_total, \
+                c.l120_sym, c.l120_ans, c.l120_abs, \
+                c.hp500_f1, c.hp500_hit, c.hp100_f1, \
+                c.s1_leaks, c.s1_total \
+             FROM runs r \
+             JOIN checkpoints c ON c.run_id = r.run_id \
+             WHERE r.model_family = '{fam_sql}' \
+             ORDER BY \
+                c.wu25_overall DESC NULLS LAST, \
+                c.l120_sym DESC NULLS LAST, \
+                c.hp500_f1 DESC NULLS LAST, \
+                r.created_at DESC, \
+                c.step DESC, \
+                c.ckpt_id ASC"
+        ))
+        .await?;
+
+    let mut rows = Vec::new();
+    for batch in &rows_batches {
+        for i in 0..batch.num_rows() {
+            rows.push(LeaderboardRow {
+                run_id: col_req_str(batch, 0, i)?,
+                ckpt_id: col_req_str(batch, 1, i)?,
+                step: col_opt_i64(batch, 2, i)?.unwrap_or(0),
+                stage: col_req_str(batch, 3, i)?,
+                status: col_req_str(batch, 4, i)?,
+                license_tier: col_req_str(batch, 5, i)?,
+                created_at: col_req_str(batch, 6, i)?,
+                wu25_overall: col_opt_f64(batch, 7, i)?,
+                wu25_non_abs: col_opt_f64(batch, 8, i)?,
+                wu25_abs: col_opt_f64(batch, 9, i)?,
+                wu25_fa: col_opt_f64(batch, 10, i)?,
+                wu25_multi_session: col_opt_f64(batch, 11, i)?,
+                wu25_temp: col_opt_f64(batch, 12, i)?,
+                wu25_ku: col_opt_f64(batch, 13, i)?,
+                gencap_pass: col_opt_i64(batch, 14, i)?,
+                gencap_total: col_opt_i64(batch, 15, i)?,
+                l120_sym: col_opt_f64(batch, 16, i)?,
+                l120_ans: col_opt_f64(batch, 17, i)?,
+                l120_abs: col_opt_f64(batch, 18, i)?,
+                hp500_f1: col_opt_f64(batch, 19, i)?,
+                hp500_hit: col_opt_f64(batch, 20, i)?,
+                hp100_f1: col_opt_f64(batch, 21, i)?,
+                s1_leaks: col_opt_i64(batch, 22, i)?,
+                s1_total: col_opt_i64(batch, 23, i)?,
+            });
+        }
+    }
+
+    let active_batches = store
+        .query_sql(&format!(
+            "SELECT run_id, status, gpu_host, stage, lora_scope, lora_r, lr, steps, notes \
+             FROM runs \
+             WHERE model_family = '{fam_sql}' AND status IN ('running', 'queued', 'paused') \
+             ORDER BY status ASC, created_at DESC, run_id ASC"
+        ))
+        .await?;
+    let mut active_runs = Vec::new();
+    for batch in &active_batches {
+        for i in 0..batch.num_rows() {
+            active_runs.push(ActiveRunSummary {
+                run_id: col_req_str(batch, 0, i)?,
+                status: col_req_str(batch, 1, i)?,
+                gpu_host: col_req_str(batch, 2, i)?,
+                stage: col_req_str(batch, 3, i)?,
+                lora_scope: col_opt_str(batch, 4, i)?,
+                lora_r: col_opt_i64(batch, 5, i)?,
+                lr: col_opt_f64(batch, 6, i)?,
+                steps: col_opt_i64(batch, 7, i)?,
+                notes: col_opt_str(batch, 8, i)?.unwrap_or_default(),
+            });
+        }
+    }
+
+    let trace_batches = store
+        .query_sql(&format!(
+            "SELECT COUNT(*) FROM failure_traces f JOIN runs r ON r.run_id = f.run_id \
+             WHERE r.model_family = '{fam_sql}'"
+        ))
+        .await?;
+    let mut trace_count = 0usize;
+    for batch in &trace_batches {
+        if batch.num_rows() > 0 {
+            trace_count += col_opt_i64(batch, 0, 0)?.unwrap_or(0) as usize;
+        }
+    }
+    let hyp_batches = store
+        .query_sql(&format!(
+            "SELECT COUNT(*) FROM retired_hypotheses \
+             WHERE model_family = '{fam_sql}' OR model_family = 'all'"
+        ))
+        .await?;
+    let mut hyp_count = 0usize;
+    for batch in &hyp_batches {
+        if batch.num_rows() > 0 {
+            hyp_count += col_opt_i64(batch, 0, 0)?.unwrap_or(0) as usize;
+        }
+    }
+
+    let pareto_commercial = compute_pareto(store, canonical, true, false).await?;
+
+    Ok(LeaderboardExport {
+        model_family: canonical.to_string(),
+        slug: slug.to_string(),
+        display_name: display_name.to_string(),
+        total_runs,
+        commercial_clean_runs,
+        research_only_runs,
+        total_checkpoints: rows.len(),
+        total_failure_traces: trace_count,
+        total_retired_hypotheses: hyp_count,
+        rows,
+        active_runs,
+        pareto_commercial,
+    })
+}
+
+impl LeaderboardExport {
+    pub fn render_markdown(&self) -> String {
+        let mut out = String::new();
+        out.push_str(&format!(
+            "# {} (`{}`) Leaderboard\n\n",
+            self.display_name, self.model_family
+        ));
+        out.push_str(&format!(
+            "- **Partition:** `db/{}/` + `ledger/{}/` (embedded MongrelDB + DataFusion SQL)\n",
+            self.slug, self.slug
+        ));
+        out.push_str(&format!(
+            "- **Counts:** `{}` runs (`{}` `commercial_clean`, `{}` `research_only_squad2`), `{}` checkpoints, `{}` failure traces, `{}` active retired-hypothesis guards\n\n",
+            self.total_runs,
+            self.commercial_clean_runs,
+            self.research_only_runs,
+            self.total_checkpoints,
+            self.total_failure_traces,
+            self.total_retired_hypotheses
+        ));
+
+        let comm_rows: Vec<&LeaderboardRow> = self
+            .rows
+            .iter()
+            .filter(|r| r.license_tier == "commercial_clean")
+            .collect();
+        let research_rows: Vec<&LeaderboardRow> = self
+            .rows
+            .iter()
+            .filter(|r| r.license_tier != "commercial_clean")
+            .collect();
+
+        out.push_str("## Commercial-Clean Evaluated Checkpoints\n\n");
+        if comm_rows.is_empty() {
+            out.push_str("_(No commercial-clean checkpoints recorded yet.)_\n\n");
+        } else {
+            out.push_str("| Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |\n");
+            out.push_str(
+                "|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+            );
+            for r in &comm_rows {
+                out.push_str(&format!(
+                    "| `{}` | `{}` | {} | `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                    r.ckpt_id,
+                    r.run_id,
+                    r.step,
+                    r.status,
+                    fmt_opt_metric(r.wu25_overall, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_non_abs, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_abs, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_fa, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_multi_session, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_temp, 100.0, 2, "%"),
+                    fmt_gencap(r.gencap_pass, r.gencap_total),
+                    fmt_opt_metric(r.l120_sym, 1.0, 4, ""),
+                    fmt_opt_metric(r.l120_ans, 1.0, 4, ""),
+                    fmt_opt_metric(r.hp500_f1, 1.0, 4, ""),
+                    fmt_s1(r.s1_leaks, r.s1_total),
+                ));
+            }
+            out.push('\n');
+        }
+
+        if !self.active_runs.is_empty() {
+            out.push_str("## Active / Paused Runs\n\n");
+            out.push_str("| Run | Status | Host | Scope | r | LR | Steps | Notes |\n");
+            out.push_str("|---|---|---|---|---:|---:|---:|---|\n");
+            for r in &self.active_runs {
+                let lr_str =
+                    r.lr.map(|v| format!("{v:.1e}"))
+                        .unwrap_or_else(|| "—".into());
+                out.push_str(&format!(
+                    "| `{}` | `{}` | `{}` | `{}` | {} | {} | {} | {} |\n",
+                    r.run_id,
+                    r.status,
+                    r.gpu_host,
+                    r.lora_scope.as_deref().unwrap_or("—"),
+                    r.lora_r
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|| "—".into()),
+                    lr_str,
+                    r.steps.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
+                    r.notes.replace('|', "/"),
+                ));
+            }
+            out.push('\n');
+        }
+
+        out.push_str(&self.pareto_commercial.render_markdown());
+        out.push('\n');
+
+        if !research_rows.is_empty() {
+            out.push_str("## Quarantined Research-Only Checkpoints (`research_only_squad2`)\n\n");
+            out.push_str(
+                "| Checkpoint | Run | Step | Wu25 | FA | GenCap | L120 Sym | HP100 F1 |\n",
+            );
+            out.push_str("|---|---|---:|---:|---:|---:|---:|---:|\n");
+            for r in &research_rows {
+                out.push_str(&format!(
+                    "| `{}` | `{}` | {} | {} | {} | {} | {} | {} |\n",
+                    r.ckpt_id,
+                    r.run_id,
+                    r.step,
+                    fmt_opt_metric(r.wu25_overall, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_fa, 100.0, 2, "%"),
+                    fmt_gencap(r.gencap_pass, r.gencap_total),
+                    fmt_opt_metric(r.l120_sym, 1.0, 4, ""),
+                    fmt_opt_metric(r.hp100_f1, 1.0, 4, ""),
+                ));
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn render_csv(&self) -> String {
+        let mut out = String::from(
+            "run_id,ckpt_id,step,stage,status,license_tier,created_at,wu25_overall,wu25_non_abs,wu25_abs,wu25_fa,wu25_multi_session,wu25_temp,wu25_ku,gencap_pass,gencap_total,l120_sym,l120_ans,l120_abs,hp500_f1,hp500_hit,hp100_f1,s1_leaks,s1_total\n",
+        );
+        for r in &self.rows {
+            let fields = [
+                csv_escape(&r.run_id),
+                csv_escape(&r.ckpt_id),
+                r.step.to_string(),
+                csv_escape(&r.stage),
+                csv_escape(&r.status),
+                csv_escape(&r.license_tier),
+                csv_escape(&r.created_at),
+                opt_f64_csv(r.wu25_overall),
+                opt_f64_csv(r.wu25_non_abs),
+                opt_f64_csv(r.wu25_abs),
+                opt_f64_csv(r.wu25_fa),
+                opt_f64_csv(r.wu25_multi_session),
+                opt_f64_csv(r.wu25_temp),
+                opt_f64_csv(r.wu25_ku),
+                opt_i64_csv(r.gencap_pass),
+                opt_i64_csv(r.gencap_total),
+                opt_f64_csv(r.l120_sym),
+                opt_f64_csv(r.l120_ans),
+                opt_f64_csv(r.l120_abs),
+                opt_f64_csv(r.hp500_f1),
+                opt_f64_csv(r.hp500_hit),
+                opt_f64_csv(r.hp100_f1),
+                opt_i64_csv(r.s1_leaks),
+                opt_i64_csv(r.s1_total),
+            ];
+            out.push_str(&fields.join(","));
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn render_jsonl(&self) -> Result<String> {
+        let mut out = String::new();
+        for r in &self.rows {
+            out.push_str(&serde_json::to_string(r)?);
+            out.push('\n');
+        }
+        Ok(out)
+    }
+
+    pub fn write_files(&self, out_dir: &Path) -> Result<LeaderboardFiles> {
+        fs::create_dir_all(out_dir)?;
+        let markdown_path = out_dir.join("leaderboard.md");
+        let csv_path = out_dir.join("leaderboard.csv");
+        let jsonl_path = out_dir.join("leaderboard.jsonl");
+        fs::write(&markdown_path, self.render_markdown())?;
+        fs::write(&csv_path, self.render_csv())?;
+        fs::write(&jsonl_path, self.render_jsonl()?)?;
+        Ok(LeaderboardFiles {
+            markdown_path,
+            csv_path,
+            jsonl_path,
+        })
     }
 }

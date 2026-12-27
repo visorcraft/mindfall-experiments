@@ -4,26 +4,49 @@ An open empirical experiment registry for **Mindfall** and **MongrelKV** (`MKKV`
 
 > **Zero SQLite. Zero DuckDB.** Every query, causal effect table, Pareto frontier, failure cluster, and pre-launch guard runs directly against embedded MongrelDB via DataFusion SQL.
 
+## Reusable Recipes (Per-Model)
+
+See the [recipe index](recipes/README.md) and per-model recipe directories:
+- **Nemotron-3.5-Bolt-E4B (`recipes/bolt/`):**
+  - [Stage-1 `r=64` plain-text RAG teacher (`v44_balanced_v3`)](recipes/bolt/stage1_r64_text_teacher_v44bal3.md) ([JSON](recipes/bolt/stage1_r64_text_teacher_v44bal3.json))
+  - [Stage-2 student from `r=64` teacher (`v44_balanced_v3`)](recipes/bolt/stage2_student_from_r64_v44bal3.md) ([JSON](recipes/bolt/stage2_student_from_r64_v44bal3.json))
+  - [Zero-teacher direct 4-layer MongrelKV student (`r=32`, KV70/text30, `v44_balanced_v3`)](recipes/bolt/direct_r32_kv70_text30_v44bal3.md) ([JSON](recipes/bolt/direct_r32_kv70_text30_v44bal3.json))
+  - [Zero-teacher direct 5-layer MongrelKV student (`fa_plus_22`, `r=32`, KV70/text30, `v44_balanced_v3`)](recipes/bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.md) ([JSON](recipes/bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.json))
+- **Cascade 3-30B-A3B (`recipes/cascade3/`):**
+  - [`C2A` `CHSP v2` anti-FA v2 provenance (`ckpt90` `47.20%`)](recipes/cascade3/c2a_w21_antifa_v2.md) ([JSON](recipes/cascade3/c2a_w21_antifa_v2.json))
+  - [`C2B` `CHSP v2` on `v44_balanced_v3 + multidoc_conflict_sft_v2`](recipes/cascade3/c2b_v44bal3.md) ([JSON](recipes/cascade3/c2b_v44bal3.json))
+- **Qwen4-35B-A3B (`recipes/qwen4/`):**
+  - [`Q1B` `MHSP K4V8/L35Q8` champion provenance (`ckpt50` `57.52%`)](recipes/qwen4/q1b_mhsp_k4v8_l35q8.md) ([JSON](recipes/qwen4/q1b_mhsp_k4v8_l35q8.json))
+
+## Per-Model MongrelDB Databases & Leaderboards
+
+Each model family lives in its own isolated embedded **MongrelDB** database and canonical ledger directory:
+
+| Model Family | Database | Canonical Ledger | Leaderboard Exports | Live Counts |
+|---|---|---|---|---|
+| **Nemotron-3.5-Bolt-E4B** (`bolt_e4b`) | `db/bolt/` | `ledger/bolt/` | [Markdown](ledger/bolt/leaderboard.md) · [CSV](ledger/bolt/leaderboard.csv) · [JSONL](ledger/bolt/leaderboard.jsonl) | `110` runs (`3` running, `1` paused), `179` ckpts, `21` traces, `28` guards |
+| **Qwen4-35B-A3B** (`qwen4_35b`) | `db/qwen4/` | `ledger/qwen4/` | [Markdown](ledger/qwen4/leaderboard.md) · [CSV](ledger/qwen4/leaderboard.csv) · [JSONL](ledger/qwen4/leaderboard.jsonl) | `10` runs (`1` running), `13` ckpts, `2` traces, `7` guards |
+| **Cascade 3-30B-A3B** (`cascade3_30b`) | `db/cascade3/` | `ledger/cascade3/` | [Markdown](ledger/cascade3/leaderboard.md) · [CSV](ledger/cascade3/leaderboard.csv) · [JSONL](ledger/cascade3/leaderboard.jsonl) | `8` runs (`1` running), `10` ckpts, `14` traces, `6` guards |
+
 ## Current Registry Snapshot
 
-- **Live Ledger Totals:** **`122` runs** (`9` currently running, `1` paused), **`174` checkpoints**, **`37` forensic failure traces**, **`31` retired hypotheses / guards (`HYP-001..HYP-031`)** — `0` UTC lineage inversions, `100%` SHA-256 canonicalized, and `0` open-repository hygiene leaks.
+- **Combined Totals Across All 3 Per-Model MongrelDB Partitions:** **`128` runs** (`5` currently running, `1` paused), **`202` checkpoints**, **`37` forensic failure traces**, **`31` unique retired hypotheses / guards (`HYP-001..HYP-031`)** — `0` UTC lineage inversions, `100%` SHA-256 canonicalized, and `0` open-repository hygiene leaks.
 - **Key Empirical Findings Across Model Families:**
   - **Bolt E4B (`MKKV` 4L `fa_5_11_17_23`, `l23q8_restq4` & `W21` Stage-1 Text Teacher):**
-    - **`w21_v2_text_teacher_lowfa_r64_180` (`ckpt180`, Text-RAG, `r=64`, `abs_cap=0.015`, `anti_refusal=0.25/0.65`, `plain_anchor=0.35/0.45`):** **All-time Bolt E4B record `49.20%` (`246/500`, `inv=0`)** (`+30 Qs > W20 Text-RAG`, `+12 Qs > r=16 w21v2ctrl`, **`non_abs 51.91% [244/470]`** >50% on a 4B-active model, `FA 3.40% [16/470]`, `ss-u 80.00%`, `ku 50.00%`, `temp 42.86%`, `multi 34.59%`, `GenCap 35/40`; `ckpt135` eval live).
-    - **`w21_v2_ctrl_abs015_r16_180` (`ckpt180`, Text-RAG, 1-var `--max-abstain-frac 0.06 -> 0.015` control):** **`46.80%` (`234/500`, `inv=0`)** (`+18 Qs > W20 Text-RAG`, `+9 Qs > w21_s180`, `non_abs 48.30% [227/470]`, `_abs 23.33% [7/30]`, **`FA 2.98% [14/470]`** down `6.3×` from `18.72%`, **`temp 44.36% [+18.8pp]`**, `GenCap 35/40`; `ckpt135` eval live).
-    - **`champion_base_r16_150_b_kv75_text25` (`b_kv150`, pure-weights 4L MongrelKV):** **`45.40%` (`227/500`, `inv=0`)** (`+11 Qs > W20 Text-RAG`, `+16 Qs > b5`, `non_abs 46.38%`, `FA 5.32%`, `ku 50.00%`, `multi 33.08%`, `temp 33.08%`, `GenCap 35/40`; **Full 12-Condition Suite 1 + DiD PASS**: `0/600` front-gated leaks, `arm4 1.00` `passed_p57=True`, unguarded-without-DB-gate control confirms mandatory DB pre-filter; `HP500` KV `F1 0.1917 / hit 63.8% / FA 1.2%` vs own RAG `0.2440`; `b_kv100 = 43.80% [219/500]`, `GenCap 34/40`; `pa025` clone live).
-    - **`w21_direct_mixed_kv75_text25_r16_s150` (`ckpt150`, 4L, ZERO `W20` teacher):** **`44.40%` (`222/500`, `inv=0`)** AND **`GenCap 36/40 PASS`** (`temp 38.35%`, `multi 35.34%`, `pref 40.00%`, `FA 8.30%`; **`HP500` KV `F1 0.1982` BEATS own RAG `0.1730` [`+0.0252, p=0.003`]**; **Full 12-Condition Suite 1 + DiD `0/600` front-gated leaks**, `arm2/arm3 v6 0.74/0.74`, `arm4 1.00/1.00`).
-    - **`champion_base_r16_150_a_kv100` (`a_kv150`, 4L):** **`44.40%` (`222/500`, `inv=0`)**, `FA 7.02%`, `GenCap 34/40`; **`champion_base_r16_fa5_plus22_kv75_text25_s100` (`ckpt100`, 5L):** **`43.80%` (`219/500`, `inv=0`)**, `temp 36.09%`, `GenCap 34/40`, `HP500` KV `0.1802 / hit 67.4% / FA 1.4%`, Full 12-Cond Suite 1 `0/600` front-gated leaks (`arm2 v6 0.78/0.82`); **`champion_base_r16_kvfirst80` (`5/5` complete):** `201 / 200 / 195 / 189 / 198` (`37.80%–40.20%`).
-    - **`W21` Stage-1 Text Teacher (`w21_text_teacher_r16_180`):** **`ckpt135 = 46.20%` (`231/500`, `+15 Qs > W20`, `temp 40.60%`, `GenCap 35/40`)** and `ckpt180 = 45.00%` (`225/500`), before `w21_v2_ctrl_abs015` isolated `max_abstain_frac=0.06 -> 0.015`.
-  - **Qwen4-35B-A3B (`MHSP K4V8/L35Q8`):** `qwen4_q1b_clean_b10` (`ckpt50`) reached **`57.52%` (`287/499`, `inv=1` transparent; worst-case `57.40%`)** on Official Wu 2025, beating its own Text-RAG (`55.40% = 277/500`) by **`+2.12pp` (`+22/-11`)**. On `Q1C-A`/`Q1C-B` (`56.60%` / `55.60%`, `FA 28.7%–30.0%`), static code audit flagged unfiltered `t_priv_logits` on frozen `Q1` as a suspected refusal-re-injection bug (shared by both `Q1C` arms, not experimentally isolated by them; code-audit bug guard `HYP-031`); controlled `Q1D-A` (refusal-filtered `priv_kl`) vs `Q1D-B` (zero-`priv_kl` pure CE) ablation is in flight to test causality experimentally.
-  - **Cascade 3-30B-A3B (`CHSP K8V4/L5K4V8`):** `C1C_clean` (`34.20% > 33.80%` RAG) and `C1D` (`34.80% = 34.80%` RAG, `locked_372 0.1749 > 0.1689`) proved pure-weights `CHSP` parity with own Text-RAG, but `C1D` is explicitly recorded as `rejected_non_champion` due to high `42.55%` FA, below-threshold `Locked-120`, weaker HotpotQA F1 (`p=0.016`), incomplete 4/12 Suite 1 coverage, and `CHSP v2` `3/8` greedy32 parity.
+    - **`w21_v2_text_teacher_lowfa_r64_180` (`r=64`, Text-RAG, `4/4` complete):** **`ckpt90` all-time Bolt E4B record `51.40%` (`257/500`, `inv=0`)** + **`GenCap 36/40`** (`non_abs 53.83%`, `FA 2.34%`, `temp 48.87%`, `ss-u 80.00%`); `ckpt45 = 51.00% (255/500, _abs 7/30, GC 36/40)`; `ckpt180 = 49.20% (246/500, GC 35/40)`; `ckpt135 = 46.20% (231/500)`.
+    - **`stage1_r64_text_teacher_v44bal3` (`v44_balanced_v3`, `abs_cap=0.036`, `4/4` complete):** **`ckpt180 = 48.00% (240/500)`** with **`_abs 76.67% (23/30)`** & **`GenCap 37/40 (92.5%)`**; `ckpt90 = 47.60% (238/500, _abs 19/30, FA 8.94%, GC 36/40)`; `ckpt135 = 46.80% (234/500, _abs 23/30, GC 36/40)`; `ckpt45 = 45.00% (225/500, _abs 22/30, GC 36/40)`.
+    - **`direct_r32_kv70_text30_v44bal3` (zero-teacher direct 4L MongrelKV, `r=32`, uniform `lr=5e-5`, `v44_balanced_v3`):** **`ckpt120` NEW ALL-TIME PURE 4L MONGREL-KV RECORD `46.80%` (`234/500`, `inv=0`, `+23 Qs > b5`, `_abs 50.00% [15/30]`, `FA 10.43%`, `GC 35/40`)**; `ckpt90 = 45.20% (226/500, _abs 63.33% [19/30], GC 35/40)`; `ckpt150` & 5L sibling `direct_r32_fa5_plus22_kv70_text30_v44bal3` live.
+    - **`w21_direct_mixed_kv75_text25_r16_s150` (zero-teacher 4L MongrelKV, `r=16`):** **`ckpt90 = 46.40% (232/500, inv=0)`** + **`_abs 30.00% (9/30)`** + **`GenCap 36/40`** (clears all 3 promotion bars; canonical `Locked-120 0.2671/0.2611/0.9750`); `ckpt120 = 45.60% (228/500, FA 3.83%, GC 36/40, L120 0.2814/0.2782/0.9917, HP500 0.1908 > RAG 0.1783, OOD 25/25)`; `ckpt150 = 44.40% (222/500, _abs 10/30, GC 36/40, L120 0.3089/0.2895/0.9833, HP500 0.1982 > RAG 0.1730 p=0.003, Suite 1 0/600 front-gated, OOD 25/25)`.
+    - **`champion_base_r16_150_b_kv75_text25` (`b_kv150`, full cert complete):** `45.40%` (`227/500`), `FA 5.32%`, `GC 35/40`, 12-cond Suite 1 + DiD `0/600` front-gated leaks & `arm4 1.00`, Unseen OOD PASS, canonical `Locked-120 0.1957/0.2338/0.9833`, `HP500 0.1917`, `2Wiki-500 0.1437`, `LongBench-500 0.1373`, `LoCoMo-500 0.1997`, `locked_372 0.2127/0.2196/0.9919`. 1-var `pa025` clone (`222 / 213 / 217`, `GC 35/40`) and distilled `FA4_R16` (`224/500`), `FA5_R32` (`201/500`), and `v44bal3` (`205 / 196 / 198`) confirmed zero-teacher direct training outperforms `p10b` distillation.
+  - **Qwen4-35B-A3B (`MHSP K4V8/L35Q8`):** `qwen4_q1b_clean_b10` (`ckpt50`) reached **`57.52%` (`287/499`, `inv=1`)**, beating own Text-RAG (`55.40% = 277/500`) by `+2.12pp`, passing **Full 12-Cond Suite 1 + DiD (`0/600` front-gated leaks, `same swap 0.98`, `ood swap 0.92`)** and patched `M`-matched `lg_nat` parity (`fp_vs_native_split = 0.0` bit-exact, `v2 mean_cos = 0.9503`, `top1 = 7/8`, `3.765×` ratio). Controlled `Q1D-A` (`ckpt20 = 56.20% [281/500, inv=0]`, `FA 28.94%`, `GC 33/40`) vs `Q1D-B` (`ckpt20 = 55.91% [279/499, inv=1]`, `FA 30.43%`, `GC 34/40`; `ckpt10 = 55.20% [276/500, inv=0]`, `FA 31.28%`) confirmed `Q1B`'s FA sits in weights + abstain prior rather than `priv_kl` alone.
+  - **Cascade 3-30B-A3B (`CHSP K8V4/L5K4V8`):** **`cascade3_c2a_w21_antifa_v2` (`ckpt90`, shipped `CHSP v2`)** achieved a **`+12.4pp` (`+62 Qs`) breakthrough to `47.20%` (`236/500`, `inv=0`)** with **`GenCap 38/40 (95.0%)`**, slashing FA from `42.55% -> 15.32%`, beating own RAG on `Locked-120` (`0.2021/0.2023/0.9583` vs `0.1871/0.2021/0.9333`), and matching full-text own RAG (`49.00% = 245/500`, `p=0.1354`, `non_abs p=0.3170`) with `-1.28pp` lower FA.
 
 ---
 
 ## Architecture
 
-- **`ledger/*.jsonl`** — Canonical, git-diffable JSONL ledgers (`runs.jsonl`, `checkpoints.jsonl`, `failure_traces.jsonl`, `retired_hypotheses.jsonl`) validated by a fail-closed open-repository hygiene checker (no host IPs, no local machine paths, no tokens, failure snippets `<= 240` chars).
-- **`db/`** — Live embedded MongrelDB storage materialized deterministically from `ledger/*.jsonl` via `trial-db rebuild` or `trial-db sync` (flushed into immutable `.sr` sorted runs with WAL durability).
+- **`ledger/<model>/*.jsonl`** — Canonical, git-diffable per-model JSONL ledgers (`ledger/{bolt,qwen4,cascade3}/{runs,checkpoints,failure_traces,retired_hypotheses}.jsonl`) plus exported `leaderboard.{md,csv,jsonl}` validated by a fail-closed open-repository hygiene checker (no host IPs, no local machine paths, no tokens, failure snippets `<= 240` chars).
+- **`db/<model>/`** — Isolated live embedded MongrelDB storage per model family (`db/{bolt,qwen4,cascade3}/`) materialized deterministically from `ledger/<model>/*.jsonl` via `trial-db rebuild` or `trial-db sync` (flushed into immutable `.sr` sorted runs with WAL durability). Pass `--model bolt|qwen4|cascade3` or `--db db/<model>` to target a specific partition, or omit `--model` on `rebuild`/`sync`/`stats`/`export` to operate across all 3 partitions.
 - **Secondary Indexes (MongrelDB native):**
   - **Bitmap indexes (`USING bitmap`):** `runs.model_family`, `runs.license_tier`, `runs.stage`, `runs.parent_run_id`, `checkpoints.run_id`, `failure_traces.run_id`, `failure_traces.failure_mode`, `retired_hypotheses.model_family`.
   - **FM-indexes (`USING fm`):** `runs.notes`, `failure_traces.pred_snippet`, `failure_traces.root_cause`, `retired_hypotheses.reason`.
@@ -40,12 +63,18 @@ Every run carries an explicit `license_tier`:
 
 Requires **Rust `>= 1.95`** (pulls published `mongreldb-core` and `mongreldb-query` `0.70.4` directly from crates.io — builds standalone with no sibling repositories required).
 
-### 1. Build & Rebuild Live MongrelDB from Canonical Ledgers
+### 1. Build, Rebuild All 3 Per-Model MongrelDB Databases, & Export Leaderboards
 
 ```bash
 cargo build --release
-./target/release/trial-db rebuild
-./target/release/trial-db stats
+./target/release/trial-db rebuild            # rebuilds db/bolt/, db/qwen4/, db/cascade3/
+./target/release/trial-db export             # writes ledger/{bolt,qwen4,cascade3}/leaderboard.{md,csv,jsonl}
+./target/release/trial-db stats              # per-model table, .sr, WAL, and index inventory
+
+# Target a single model family via `--model` or `--db`
+./target/release/trial-db --model bolt stats
+./target/release/trial-db --db db/qwen4 sql "SELECT run_id, status FROM runs ORDER BY created_at DESC"
+./target/release/trial-db --model cascade3 pareto --commercial-only
 ```
 
 > **Fail-closed auto-sync:** Read and guard commands (`check`, `effects`, `pareto`, `panel-export`, `sql`, `stats`) verify `db/.ledger_sync_sha256` against `ledger/*.jsonl` and automatically sync whenever `db/` is missing or stale, so a fresh clone can never fail open on an empty database.

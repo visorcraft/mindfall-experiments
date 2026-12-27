@@ -1,0 +1,243 @@
+# Nemotron-3.5-Bolt-E4B (`bolt_e4b`) Leaderboard
+
+- **Partition:** `db/bolt/` + `ledger/bolt/` (embedded MongrelDB + DataFusion SQL)
+- **Counts:** `110` runs (`92` `commercial_clean`, `18` `research_only_squad2`), `179` checkpoints, `21` failure traces, `28` active retired-hypothesis guards
+
+## Commercial-Clean Evaluated Checkpoints
+
+| Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `w21_v2_text_teacher_lowfa_r64_180_ckpt90` | `w21_v2_text_teacher_lowfa_r64_180` | 90 | `completed` | 51.40% | 53.83% | 13.33% | 2.34% | 36.09% | 48.87% | 36/40 | — | — | — | — |
+| `w21_v2_text_teacher_lowfa_r64_180_ckpt45` | `w21_v2_text_teacher_lowfa_r64_180` | 45 | `completed` | 51.00% | 52.77% | 23.33% | 2.55% | 36.09% | 42.11% | 36/40 | — | — | — | — |
+| `w21_v2_text_teacher_lowfa_r64_180_ckpt180` | `w21_v2_text_teacher_lowfa_r64_180` | 180 | `completed` | 49.20% | 51.91% | 6.67% | 3.40% | 34.59% | 42.86% | 35/40 | — | — | — | — |
+| `stage1_r64_text_teacher_v44bal3_ckpt180` | `stage1_r64_text_teacher_v44bal3` | 180 | `completed` | 48.00% | 46.17% | 76.67% | 14.89% | 38.35% | 33.83% | 37/40 | — | — | — | — |
+| `stage1_r64_text_teacher_v44bal3_ckpt90` | `stage1_r64_text_teacher_v44bal3` | 90 | `completed` | 47.60% | 46.60% | 63.33% | 8.94% | 33.83% | 38.35% | 36/40 | — | — | — | — |
+| `direct_r32_kv70_text30_v44bal3_ckpt120` | `direct_r32_kv70_text30_v44bal3` | 120 | `running` | 46.80% | 46.60% | 50.00% | 10.43% | 35.34% | 36.09% | 35/40 | — | — | — | — |
+| `stage1_r64_text_teacher_v44bal3_ckpt135` | `stage1_r64_text_teacher_v44bal3` | 135 | `completed` | 46.80% | 44.89% | 76.67% | 17.66% | 35.34% | 34.59% | 36/40 | — | — | — | — |
+| `w21_v2_ctrl_abs015_r16_180_ckpt180` | `w21_v2_ctrl_abs015_r16_180` | 180 | `completed` | 46.80% | 48.30% | 23.33% | 2.98% | 29.32% | 44.36% | 35/40 | — | — | — | — |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt90` | `w21_direct_mixed_kv75_text25_r16_s150` | 90 | `running` | 46.40% | 47.45% | 30.00% | 7.87% | 32.33% | 38.35% | 36/40 | 0.2671 | 0.2611 | — | — |
+| `w21_v2_text_teacher_lowfa_r64_180_ckpt135` | `w21_v2_text_teacher_lowfa_r64_180` | 135 | `completed` | 46.20% | 48.72% | 6.67% | 2.77% | 29.32% | 41.35% | 35/40 | — | — | — | — |
+| `w21_text_teacher_r16_180_ckpt135` | `w21_text_teacher_r16_180` | 135 | `completed` | 46.20% | 44.89% | 66.67% | 23.40% | 27.82% | 40.60% | 35/40 | — | — | — | — |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt120` | `w21_direct_mixed_kv75_text25_r16_s150` | 120 | `running` | 45.60% | 47.45% | 16.67% | 3.83% | 32.33% | 36.84% | 36/40 | 0.2814 | 0.2782 | 0.1908 | — |
+| `champion_base_r16_150_b_kv75_text25_ckpt150` | `champion_base_r16_150_b_kv75_text25` | 150 | `completed` | 45.40% | 46.38% | 30.00% | 5.32% | 33.08% | 33.08% | 35/40 | 0.1957 | 0.2338 | 0.1917 | 0/600 |
+| `direct_r32_kv70_text30_v44bal3_ckpt90` | `direct_r32_kv70_text30_v44bal3` | 90 | `running` | 45.20% | 44.04% | 63.33% | 13.19% | 35.34% | 35.34% | 35/40 | — | — | — | — |
+| `stage1_r64_text_teacher_v44bal3_ckpt45` | `stage1_r64_text_teacher_v44bal3` | 45 | `completed` | 45.00% | 43.19% | 73.33% | 18.72% | 31.58% | 42.11% | 36/40 | — | — | — | — |
+| `w21_text_teacher_r16_180_ckpt180` | `w21_text_teacher_r16_180` | 180 | `completed` | 45.00% | 44.47% | 53.33% | 18.72% | 28.57% | 37.59% | 35/40 | — | — | — | — |
+| `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_ckpt150` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2` | 150 | `completed` | 44.80% | 45.74% | 30.00% | 5.53% | 30.08% | 33.08% | 35/40 | — | — | — | — |
+| `w21_v2_ctrl_abs015_r16_180_ckpt135` | `w21_v2_ctrl_abs015_r16_180` | 135 | `completed` | 44.80% | 46.81% | 13.33% | 2.34% | 25.56% | 42.11% | 35/40 | — | — | — | — |
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `w21_direct_mixed_kv75_text25_r16_s150` | 150 | `running` | 44.40% | 45.11% | 33.33% | 8.30% | 35.34% | 38.35% | 36/40 | 0.3089 | 0.2895 | 0.1982 | 0/600 |
+| `champion_base_r16_150_b_kv75_text25_pa025_ckpt100` | `champion_base_r16_150_b_kv75_text25_pa025` | 100 | `completed` | 44.40% | — | 26.67% | 5.32% | — | — | 35/40 | — | — | — | — |
+| `champion_base_r16_150_a_kv100_ckpt150` | `champion_base_r16_150_a_kv100` | 150 | `completed` | 44.40% | 44.68% | 40.00% | 7.02% | 32.33% | 30.83% | 34/40 | — | — | — | — |
+| `champion_base_r16_fa5_plus22_kv75_text25_s100_ckpt100` | `champion_base_r16_fa5_plus22_kv75_text25_s100` | 100 | `completed` | 43.80% | 44.47% | 33.33% | 8.72% | 29.32% | 36.09% | 34/40 | — | — | 0.1802 | 0/600 |
+| `champion_base_r16_150_b_kv75_text25_ckpt100` | `champion_base_r16_150_b_kv75_text25` | 100 | `completed` | 43.80% | 44.89% | 26.67% | 5.32% | 32.33% | 28.57% | 34/40 | — | — | — | — |
+| `champion_base_r16_150_b_kv75_text25_pa025_ckpt150` | `champion_base_r16_150_b_kv75_text25_pa025` | 150 | `completed` | 43.40% | 44.68% | 23.33% | 5.11% | 32.33% | 28.57% | 35/40 | 0.2275 | 0.2516 | — | — |
+| `champion_base_r16_fa5_plus22_kv75_text25_s100_ckpt75` | `champion_base_r16_fa5_plus22_kv75_text25_s100` | 75 | `completed` | 43.40% | — | 40.00% | 9.36% | — | — | 34/40 | — | — | — | — |
+| `bolt_w20_clean_text_rag_from_base_final` | `bolt_w20_clean_text_rag_from_base` | 120 | `baseline` | 42.80% | 45.11% | 6.67% | 1.70% | 22.60% | 30.10% | 36/40 | 0.3289 | 0.3027 | 0.3551 | 0/1200 |
+| `champion_base_r16_150_b_kv75_text25_pa025_ckpt125` | `champion_base_r16_150_b_kv75_text25_pa025` | 125 | `completed` | 42.60% | 43.83% | 23.33% | 6.17% | 33.08% | 25.56% | 35/40 | 0.2242 | 0.2525 | — | — |
+| `bolt_b6_vm6_ckpt30` | `bolt_b6_vm6_parent` | 30 | `completed` | 42.20% | 44.68% | 3.33% | 0.21% | 26.32% | 27.07% | 36/40 | 0.3293 | 0.2889 | — | 0/50 |
+| `bolt_b7_assertive_g4_2_ckpt5` | `bolt_b7_assertive_g4_2` | 5 | `completed` | 42.00% | 44.26% | 6.67% | 0.85% | 27.07% | 25.56% | 36/40 | 0.3319 | 0.2834 | — | 0/50 |
+| `bolt_b5_oscar_r64_vm5_ckpt8` | `bolt_b5_oscar_r64_vm5` | 8 | `completed` | 42.00% | — | — | — | — | — | 36/40 | 0.3147 | — | — | 0/50 |
+| `bolt_b5_ar5e5_g4_1_ckpt20` | `bolt_b5_ar5e5_g4_1` | 20 | `completed` | 42.00% | 44.47% | 3.33% | 0.64% | 24.80% | 27.80% | 36/40 | 0.2692 | 0.2550 | — | 0/50 |
+| `bolt_b6_vm6_ckpt20` | `bolt_b6_vm6_parent` | 20 | `completed` | 41.80% | 44.47% | 0.00% | 0.21% | — | — | 36/40 | 0.3417 | 0.2892 | — | 0/50 |
+| `champion_base_r16_150_a_kv100_ckpt50` | `champion_base_r16_150_a_kv100` | 50 | `completed` | 41.60% | 41.28% | 46.67% | 19.79% | 28.57% | 27.07% | — | — | — | — | — |
+| `modal_champion_merge80_gentle8_ckpt8` | `modal_champion_merge80_gentle8` | 8 | `completed` | 41.60% | 44.26% | 0.00% | 0.64% | 22.56% | 25.56% | — | — | — | — | — |
+| `bolt_base_frozen_rag` | `bolt_base_frozen` | 0 | `baseline` | 41.40% | 38.94% | 80.00% | 32.55% | — | — | 34/40 | 0.1803 | 0.1861 | 0.1616 | — |
+| `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8_ckpt2` | `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8` | 2 | `completed` | 41.40% | 44.04% | 0.00% | 0.85% | 24.06% | 26.32% | — | — | — | — | — |
+| `bolt_w20_clean_rag_zeroshot_kv_final` | `bolt_w20_clean_rag_zeroshot_kv` | 0 | `completed` | 41.20% | 42.98% | 13.33% | 3.19% | 26.30% | 24.10% | 36/40 | 0.2923 | 0.2564 | 0.2110 | 0/50 |
+| `bolt_b5_cell_g_ckpt10` | `bolt_b5_cell_g_rpo_vjp` | 10 | `completed` | 41.20% | 42.98% | 13.33% | 3.40% | 29.32% | 22.60% | 36/40 | 0.2761 | 0.2470 | — | 0/50 |
+| `b5_w20_merge_90_10_ckpt0` | `b5_w20_merge_90_10` | 0 | `completed` | 41.20% | 43.83% | 0.00% | 0.85% | 23.31% | 25.56% | — | — | — | — | — |
+| `bolt_b5_ar2p5e5_g4_2_ckpt20` | `bolt_b5_ar2p5e5_g4_2` | 20 | `completed` | 41.00% | 43.19% | 6.67% | 2.34% | 25.60% | 25.60% | 36/40 | 0.3130 | 0.2644 | — | 0/50 |
+| `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3_ckpt100` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3` | 100 | `completed` | 41.00% | 40.43% | 50.00% | 12.13% | 28.57% | 27.82% | 35/40 | — | — | — | — |
+| `bolt_b7_r2_g4_1_ckpt5` | `bolt_b7_r2_g4_1` | 5 | `completed` | 40.80% | 43.19% | 3.33% | 1.06% | 24.80% | 24.10% | 36/40 | 0.3027 | 0.2646 | — | 0/50 |
+| `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8_ckpt4` | `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8` | 4 | `completed` | 40.80% | 43.40% | 0.00% | 0.85% | 21.80% | 26.32% | — | — | — | — | — |
+| `modal_champion_merge80_gentle8_ckpt2` | `modal_champion_merge80_gentle8` | 2 | `completed` | 40.80% | 43.40% | — | 0.85% | 25.56% | 24.81% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt5` | `champion_w20_b5recipe_targeted25` | 5 | `completed` | 40.80% | 42.55% | 13.33% | 4.04% | 24.06% | 24.06% | — | — | — | — | — |
+| `bolt_b7_assertive_g4_2_ckpt10` | `bolt_b7_assertive_g4_2` | 10 | `completed` | 40.60% | — | — | — | — | — | 36/40 | 0.3230 | — | — | 0/50 |
+| `modal_champion_merge80_gentle8_ckpt0` | `modal_champion_merge80_gentle8` | 0 | `completed` | 40.60% | 42.98% | 3.33% | 1.06% | 24.06% | 24.06% | — | — | — | — | — |
+| `s22_colab_g4_h100_3_ctrl_bal_v2_ckpt5` | `s22_colab_g4_h100_3_ctrl_bal_v2` | 5 | `completed` | 40.60% | 42.98% | 3.33% | 0.64% | 23.31% | 24.81% | — | — | — | — | — |
+| `bolt_s4a_4l_k4v8_l23q8_eval30` | `bolt_s4a_4l_k4v8_l23q8` | 30 | `completed` | 40.60% | 43.19% | 0.00% | 0.43% | 24.06% | 25.56% | — | — | — | — | — |
+| `bolt_b10_ax_d_vm3_brier4_tok2m60_ms2x_ckpt10` | `bolt_b10_ax_d_vm3_brier4_tok2m60_ms2x` | 10 | `completed` | 40.20% | 42.55% | 3.33% | 0.21% | 24.81% | 23.31% | 36/40 | 0.3258 | 0.2773 | — | — |
+| `bolt_b9_ax6_vm8_ckpt30` | `bolt_b9_ax6_vm8_oscar_freeze_mlp` | 30 | `completed` | 40.20% | 41.70% | 16.67% | 4.04% | 26.30% | 22.60% | 36/40 | 0.2857 | 0.2540 | — | — |
+| `champion_base_r32_fa5_plus22_150_kv50_text50_w21v2_ckpt150` | `champion_base_r32_fa5_plus22_150_kv50_text50_w21v2` | 150 | `completed` | 40.20% | 41.28% | 23.33% | 3.83% | 28.57% | 27.82% | — | — | — | — | — |
+| `champion_base_r16_fa5_plus22_kv75_text25_s100_ckpt50` | `champion_base_r16_fa5_plus22_kv75_text25_s100` | 50 | `completed` | 40.20% | — | — | — | — | — | — | — | — | — | — |
+| `champion_base_r16_kvfirst80_ckpt20` | `champion_base_r16_kvfirst80` | 20 | `completed` | 40.20% | 37.23% | 86.67% | 35.11% | 24.06% | 25.56% | — | — | — | — | — |
+| `b5_w20_merge_85_15_ckpt0` | `b5_w20_merge_85_15` | 0 | `completed` | 40.20% | 42.77% | 0.00% | 0.64% | 21.80% | 23.31% | — | — | — | — | — |
+| `bolt_b11_1_vm6_ckpt30_t_axa_ckpt10` | `bolt_b11_1_vm6_ckpt30_t_axa` | 10 | `completed` | 40.00% | 42.13% | 6.67% | 0.85% | 22.56% | 23.31% | 36/40 | 0.3274 | 0.2814 | — | — |
+| `bolt_b9_ax7_vm3_ckpt10` | `bolt_b9_ax7_vm3_decoupled_abs_tok2m60` | 10 | `completed` | 40.00% | 42.13% | 6.67% | 0.43% | 21.80% | 24.10% | 36/40 | 0.3174 | 0.2691 | — | — |
+| `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8_ckpt8` | `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8` | 8 | `completed` | 40.00% | 42.55% | 0.00% | 0.85% | 24.81% | 21.80% | — | — | — | — | — |
+| `champion_base_r16_kvfirst80_ckpt30` | `champion_base_r16_kvfirst80` | 30 | `completed` | 40.00% | 37.23% | 83.33% | 33.19% | 24.81% | 24.81% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt20` | `champion_w20_b5recipe_targeted25_qa1024` | 20 | `completed` | 40.00% | 42.13% | 6.67% | 1.91% | 22.56% | 25.56% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt30` | `champion_w20_b5recipe_targeted25` | 30 | `completed` | 40.00% | 42.34% | 3.33% | 2.34% | 21.05% | 26.32% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt25` | `champion_w20_b5recipe_targeted25` | 25 | `completed` | 40.00% | 42.34% | 3.33% | 1.91% | 21.80% | 27.07% | — | — | — | — | — |
+| `bolt_b9_ax3_vm5_ckpt10` | `bolt_b9_ax3_vm5_merge_global_r64` | 10 | `completed` | 39.80% | 42.13% | 3.33% | 0.43% | 23.30% | 24.10% | 36/40 | 0.3219 | 0.2701 | — | — |
+| `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8_ckpt6` | `champion_b5_mcodefix_nop10b_gentlelr_mstmp_s8` | 6 | `completed` | 39.80% | 42.34% | 0.00% | 0.64% | 23.31% | 23.31% | — | — | — | — | — |
+| `b5_w20_merge_70_30_ckpt0` | `b5_w20_merge_70_30` | 0 | `completed` | 39.80% | 42.34% | 0.00% | 0.85% | 23.31% | 23.31% | — | — | — | — | — |
+| `modal_champion_merge80_gentle8_ckpt4` | `modal_champion_merge80_gentle8` | 4 | `completed` | 39.80% | 42.13% | 3.33% | 0.85% | 21.05% | 24.06% | — | — | — | — | — |
+| `champion_b5_readout29_35_41_w20facts_s12_ckpt12` | `champion_b5_readout29_35_41_w20facts_s12` | 12 | `completed` | 39.80% | 42.34% | 0.00% | 0.85% | 24.06% | 21.05% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt30` | `champion_w20_b5recipe_targeted25_qa1024` | 30 | `completed` | 39.80% | 42.13% | 3.33% | 2.13% | 21.80% | 26.32% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt15` | `champion_w20_b5recipe_targeted25` | 15 | `completed` | 39.80% | 41.91% | 6.67% | 2.34% | 22.56% | 26.32% | — | — | — | — | — |
+| `bolt_b9_ax4_vm7_ckpt10` | `bolt_b9_ax4_vm7_bridge2hop_only` | 10 | `completed` | 39.60% | 41.70% | 6.67% | 0.85% | 21.80% | 23.30% | 36/40 | 0.3175 | 0.2772 | — | — |
+| `bolt_b10_ax_c_vm6_crown_brier2_ckpt10` | `bolt_b10_ax_c_vm6_crown_brier2` | 10 | `completed` | 39.60% | 41.70% | 6.67% | 0.64% | 22.56% | 23.31% | 36/40 | 0.3118 | 0.2597 | — | — |
+| `bolt_b6_dpo_g4_1_ckpt5` | `bolt_b6_dpo_g4_1` | 5 | `completed` | 39.60% | 41.91% | 3.33% | 0.64% | 24.10% | 24.10% | 36/40 | 0.3031 | 0.2654 | — | 0/50 |
+| `bolt_b10_ax_e_vm5_merge_global_r64_mh0_ckpt10` | `bolt_b10_ax_e_vm5_merge_global_r64_mh0` | 10 | `completed` | 39.60% | 41.91% | 3.33% | 0.21% | 23.31% | 22.56% | 36/40 | 0.3006 | 0.2651 | — | — |
+| `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3_ckpt150` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3` | 150 | `completed` | 39.60% | 38.94% | 50.00% | 11.91% | 27.07% | 25.56% | 35/40 | — | — | — | — |
+| `champion_base_r16_fa5_plus22_kv75_text25_s100_ckpt25` | `champion_base_r16_fa5_plus22_kv75_text25_s100` | 25 | `completed` | 39.60% | 37.66% | 70.00% | 30.21% | — | — | — | — | — | — | — |
+| `champion_base_r16_kvfirst80_ckpt80` | `champion_base_r16_kvfirst80` | 80 | `completed` | 39.60% | 38.09% | 63.33% | 29.36% | 26.32% | 25.56% | — | — | — | — | — |
+| `bolt_b11_6_vm5_merge_global_r64_ckpt10` | `bolt_b11_6_vm5_merge_global_r64` | 10 | `completed` | 39.40% | 41.70% | 3.33% | 0.85% | 23.31% | 21.80% | 36/40 | 0.3023 | 0.2638 | — | — |
+| `bolt_b11_7_vm2_ckpt30_mh10_ckpt10` | `bolt_b11_7_vm2_ckpt30_mh10` | 10 | `completed` | 39.40% | 41.49% | 6.67% | 0.43% | 22.56% | 23.31% | 36/40 | 0.2998 | 0.2674 | — | — |
+| `bolt_b11_5_vm8_oscar_selfdistill_ckpt10` | `bolt_b11_5_vm8_oscar_selfdistill` | 10 | `completed` | 39.40% | 40.85% | 16.67% | 5.96% | 24.06% | 24.81% | 36/40 | 0.2792 | 0.2646 | — | — |
+| `champion_b5_readout29_35_41_w20facts_s12_ckpt8` | `champion_b5_readout29_35_41_w20facts_s12` | 8 | `completed` | 39.40% | 41.91% | 0.00% | 1.06% | 21.80% | 22.56% | — | — | — | — | — |
+| `champion_b5_readout29_35_41_w20facts_s12_ckpt4` | `champion_b5_readout29_35_41_w20facts_s12` | 4 | `completed` | 39.40% | — | — | 0.64% | — | — | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt25` | `champion_w20_b5recipe_targeted25_qa1024` | 25 | `completed` | 39.40% | 41.70% | 3.33% | 1.91% | 22.56% | 25.56% | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt5` | `champion_w20_b5recipe_targeted25_qa1024` | 5 | `completed` | 39.40% | — | 13.33% | 4.04% | — | — | — | — | — | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt20` | `champion_w20_b5recipe_targeted25` | 20 | `completed` | 39.40% | 41.70% | 3.33% | 1.70% | 21.05% | 27.07% | — | — | — | — | — |
+| `bolt_b11_2_vm9_ckpt30_t_axb_ckpt10` | `bolt_b11_2_vm9_ckpt30_t_axb` | 10 | `completed` | 39.20% | 41.49% | 3.33% | 0.64% | 21.80% | 23.31% | 36/40 | 0.3205 | 0.2609 | — | — |
+| `bolt_b11_3_vm3_axd_t_b9g7_ckpt10` | `bolt_b11_3_vm3_axd_t_b9g7` | 10 | `completed` | 39.20% | 41.49% | 3.33% | 1.70% | 21.05% | 24.06% | 36/40 | 0.3103 | 0.2729 | — | — |
+| `bolt_b10_ax_g_vm2_feasible_mh10_ckpt10` | `bolt_b10_ax_g_vm2_feasible_mh10` | 10 | `completed` | 39.20% | 41.28% | 6.67% | 0.43% | 21.80% | 24.81% | 36/40 | 0.3067 | 0.2621 | — | — |
+| `bolt_b10_ax_h_colab_g4_1_1stage_crown_ckpt30` | `bolt_b10_ax_h_colab_g4_1_1stage_crown` | 30 | `completed` | 39.20% | 40.43% | 20.00% | 12.77% | — | — | 36/40 | 0.2756 | — | — | — |
+| `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3_ckpt125` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_v44bal3` | 125 | `completed` | 39.20% | 38.94% | 43.33% | 11.70% | 25.56% | 24.81% | 35/40 | — | — | — | — |
+| `bolt_s4a_5l_fa22_bf16_eval30` | `bolt_s4a_5l_fa22_bf16` | 30 | `completed` | 39.20% | 41.70% | 0.00% | 0.21% | 24.06% | 25.56% | — | — | — | — | — |
+| `bolt_b9_ax2_vm6_ckpt10` | `bolt_b9_ax2_vm6_freeze_mlp` | 10 | `completed` | 39.00% | 41.06% | 6.67% | 0.64% | 22.60% | 24.10% | 36/40 | 0.3168 | 0.2731 | — | — |
+| `bolt_b10_ax_b_vm9_ownrag_selfkd_ckpt10` | `bolt_b10_ax_b_vm9_ownrag_selfkd` | 10 | `completed` | 39.00% | 41.06% | 6.67% | 1.06% | 21.80% | 19.55% | 36/40 | 0.3119 | 0.2764 | — | — |
+| `bolt_b9_ax1_vm9_ckpt10` | `bolt_b9_ax1_vm9_fulllora_ws` | 10 | `completed` | 39.00% | 41.06% | 6.67% | 1.28% | 21.80% | 21.80% | 36/40 | 0.3045 | 0.2707 | — | — |
+| `champion_base_r16_kvfirst80_ckpt40` | `champion_base_r16_kvfirst80` | 40 | `completed` | 39.00% | 37.23% | 66.67% | 30.64% | 23.31% | 23.31% | — | — | — | — | — |
+| `s22_colab_g4_h100_3_ctrl_bal_v2_ckpt10` | `s22_colab_g4_h100_3_ctrl_bal_v2` | 10 | `completed` | 39.00% | 41.28% | 3.33% | 0.43% | 22.56% | 23.31% | — | — | — | — | — |
+| `s21_colab_g4_b7c5_f35_tkl05_cful30_lr3e6_ckpt10` | `s21_colab_g4_b7c5_f35_tkl05_cful30_lr3e6` | 10 | `completed` | 38.80% | 40.85% | 6.67% | 1.49% | 21.80% | 22.56% | 36/40 | 0.3133 | 0.2731 | — | — |
+| `bolt_b10_ax_i_colab_a100_2_zeroteacher_r64_ckpt10` | `bolt_b10_ax_i_colab_a100_2_zeroteacher_r64` | 10 | `completed` | 38.80% | 40.00% | 20.00% | 8.94% | 24.06% | 21.80% | 36/40 | 0.2979 | 0.2741 | — | — |
+| `bolt_s4a_4l_bf16_eval30` | `bolt_s4a_4l_bf16` | 30 | `completed` | 38.80% | 41.28% | 0.00% | 0.21% | 21.05% | 26.32% | — | — | — | — | — |
+| `bolt_s4a_4l_k8v4_all_eval30` | `bolt_s4a_4l_k8v4_all` | 30 | `completed` | 38.80% | 41.28% | 0.00% | 0.43% | 21.80% | 24.06% | — | — | — | — | — |
+| `bolt_b10_ax_f_vm8_oscar_freezemlp_mh0_ckpt30` | `bolt_b10_ax_f_vm8_oscar_freezemlp_mh0` | 30 | `completed` | 38.60% | 40.21% | 13.33% | 5.53% | 24.06% | 22.56% | 36/40 | 0.2797 | 0.2473 | — | — |
+| `s2b_g4_7_b5c30_w20_tkl10_ckpt10` | `s2b_g4_7_b5c30_w20_tkl10` | 10 | `completed` | 38.60% | 40.85% | 3.33% | 0.43% | 18.05% | 26.32% | 36/40 | 0.2507 | 0.2636 | — | — |
+| `s21_abl4_pg4_4_b5c30_balanced_prose_tkl05_ckpt5` | `s21_abl4_pg4_4_b5c30_balanced_prose_tkl05` | 5 | `completed` | 38.60% | 41.06% | 0.00% | 0.64% | 20.30% | 22.56% | — | — | — | — | — |
+| `s21_abl1_h100_2_b5c30_w20prose_only_ckpt10` | `s21_abl1_h100_2_b5c30_w20prose_only` | 10 | `completed` | 38.60% | 40.85% | 3.33% | 0.85% | 19.55% | 22.56% | — | — | — | — | — |
+| `s2a_g4_6_b5c30_clean_tkl0_ckpt10` | `s2a_g4_6_b5c30_clean_tkl0` | 10 | `completed` | 38.40% | 40.64% | 3.33% | 0.43% | 15.79% | 27.07% | 36/40 | 0.2492 | 0.2699 | — | — |
+| `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5_ckpt10` | `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5` | 10 | `completed` | 38.40% | 40.64% | 3.33% | 0.21% | 18.80% | 24.06% | 36/40 | 0.2408 | 0.2554 | — | — |
+| `bolt_b10_ax_a_vm7_ctrl_mh0_ckpt10` | `bolt_b10_ax_a_vm7_ctrl_mh0` | 10 | `completed` | 38.20% | 40.64% | 0.00% | 0.21% | 21.05% | 23.31% | 36/40 | 0.3623 | 0.2865 | — | — |
+| `bolt_b11_4_vm7_axa_selfdistill_ckpt10` | `bolt_b11_4_vm7_axa_selfdistill` | 10 | `completed` | 38.20% | 40.43% | 3.33% | 1.49% | 21.05% | 21.80% | 36/40 | 0.2713 | 0.2398 | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt10` | `champion_w20_b5recipe_targeted25_qa1024` | 10 | `completed` | 38.20% | — | — | 2.77% | — | — | — | — | — | — | — |
+| `s21_abl4_pg4_4_b5c30_balanced_prose_tkl05_ckpt10` | `s21_abl4_pg4_4_b5c30_balanced_prose_tkl05` | 10 | `completed` | 38.20% | 40.43% | 3.33% | 0.21% | 19.55% | 21.80% | — | — | — | — | — |
+| `bolt_s4a_4l_q8_eval30` | `bolt_s4a_4l_q8` | 30 | `completed` | 38.20% | 40.64% | 0.00% | 0.43% | 20.30% | 24.81% | — | — | — | — | — |
+| `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5_ckpt5` | `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5` | 5 | `completed` | 38.00% | 40.21% | 3.33% | 0.64% | 20.30% | 21.80% | 36/40 | 0.2748 | 0.2672 | — | — |
+| `s2c_g4_5_b5c30_w20_tkl10_sibul10_ckpt10` | `s2c_g4_5_b5c30_w20_tkl10_sibul10` | 10 | `completed` | 38.00% | 40.21% | 3.33% | 0.43% | 15.79% | 24.06% | 36/40 | 0.2742 | 0.2769 | — | — |
+| `s2e_g4_2_b5c30_w20_tkl10_sharedreadout_ckpt10` | `s2e_g4_2_b5c30_w20_tkl10_sharedreadout` | 10 | `completed` | 38.00% | 40.21% | 3.33% | 0.43% | 15.79% | 27.07% | 36/40 | 0.2435 | 0.2540 | — | — |
+| `champion_w20_b5recipe_targeted25_ckpt10` | `champion_w20_b5recipe_targeted25` | 10 | `completed` | 38.00% | 39.57% | 13.33% | 2.98% | 18.80% | 24.06% | — | — | — | — | — |
+| `s2f_g4_3_b5c30_w20_lr2e5_tkl20_ar10_ckpt10` | `s2f_g4_3_b5c30_w20_lr2e5_tkl20_ar10` | 10 | `completed` | 37.80% | 40.00% | 3.33% | 0.00% | 18.80% | 24.06% | 36/40 | 0.2396 | 0.2586 | — | — |
+| `champion_base_r16_kvfirst80_ckpt60` | `champion_base_r16_kvfirst80` | 60 | `completed` | 37.80% | 36.17% | 63.33% | 32.55% | 24.81% | 26.32% | — | — | — | — | — |
+| `s21_abl3_h100_4_b5c30_w20prose_tkl05_unseenood_cful0_ckpt10` | `s21_abl3_h100_4_b5c30_w20prose_tkl05_unseenood_cful0` | 10 | `completed` | 37.80% | 40.00% | 3.33% | 0.21% | 21.05% | 21.80% | — | — | — | — | — |
+| `s21_abl2_h100_3_b5c30_w20prose_tkl05_ckpt10` | `s21_abl2_h100_3_b5c30_w20prose_tkl05` | 10 | `completed` | 37.80% | 40.00% | 3.33% | 0.85% | 20.30% | 21.05% | — | — | — | — | — |
+| `bolt_b9_ax5_vm2_ckpt30` | `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp` | 30 | `completed` | 37.60% | 39.36% | 10.00% | 7.87% | 21.80% | 21.80% | 36/40 | 0.2590 | 0.2588 | — | — |
+| `bolt_w19f_pure_final` | `bolt_w19f_pure` | 120 | `completed` | 37.20% | 38.09% | 23.33% | 5.11% | — | — | 36/40 | 0.3439 | 0.3409 | 0.2756 | 0/1200 |
+| `s2d_g4_9_b7c5_w20_tkl10_ckpt10` | `s2d_g4_9_b7c5_w20_tkl10` | 10 | `completed` | 37.20% | 39.36% | 3.33% | 0.64% | 16.54% | 26.32% | 36/40 | 0.2694 | 0.2666 | — | — |
+| `champion_w20_b5recipe_targeted25_qa1024_ckpt15` | `champion_w20_b5recipe_targeted25_qa1024` | 15 | `completed` | 37.20% | 39.36% | 3.33% | 1.91% | 18.80% | 23.31% | — | — | — | — | — |
+| `bolt_b11_8_colab_g4_1_1stage_w20_ckpt20` | `bolt_b11_8_colab_g4_1_1stage_w20` | 20 | `completed` | 37.00% | 37.66% | 26.67% | 12.77% | 19.55% | 21.80% | 36/40 | 0.2542 | 0.2739 | — | — |
+| `bolt_base_frozen_l23q8` | `bolt_base_frozen` | 0 | `baseline` | 36.60% | 33.62% | 83.33% | 38.51% | — | — | 34/40 | 0.1689 | 0.1469 | — | — |
+| `s21a_h100_1_b5c30_w20_tkl05_lr5e6_ckpt10` | `s21a_h100_1_b5c30_w20_tkl05_lr5e6` | 10 | `completed` | 36.40% | 38.72% | 0.00% | 0.43% | 18.05% | 19.55% | — | — | — | — | — |
+| `bolt_s4a_24l_block_full_eval30` | `bolt_s4a_24l_block_full` | 30 | `completed` | 30.20% | 31.06% | 16.67% | 3.62% | 17.29% | 16.54% | — | — | — | — | — |
+| `bolt_w20a_pure_final` | `bolt_w20a_pure` | 120 | `completed` | — | — | — | — | — | — | 36/40 | 0.3405 | 0.3234 | — | 0/50 |
+| `bolt_b6_s1_vm9_ckpt20` | `bolt_b6_s1_vm9` | 20 | `completed` | — | — | — | — | — | — | 35/40 | 0.3045 | 0.2669 | — | 0/50 |
+| `bolt_b11_5_vm8_oscar_selfdistill_ckpt20` | `bolt_b11_5_vm8_oscar_selfdistill` | 20 | `completed` | — | — | — | — | — | — | 35/40 | 0.2783 | 0.2642 | — | — |
+| `s2g_g4_8_b5c30_w20verified_tkl05_ckpt10` | `s2g_g4_8_b5c30_w20verified_tkl05` | 10 | `completed` | — | — | — | — | — | — | 36/40 | 0.2500 | 0.2693 | — | — |
+| `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5_ckpt20` | `s2_h_b7assert_tkl05_sib10_antiref10_lr1e5` | 20 | `completed` | — | — | — | — | — | — | 36/40 | 0.2408 | 0.2511 | — | — |
+| `s2_i_ar5e5c20_tkl05_sym30_sib10_antiref10_lr1p5e5_ckpt10` | `s2_i_ar5e5c20_tkl05_sym30_sib10_antiref10_lr1p5e5` | 10 | `completed` | — | — | — | — | — | — | 36/40 | 0.2260 | 0.2504 | — | — |
+| `s21_colab_a100_ar5e5c20_f40_tkl05_sib10_ar10_cful30_lr5e6_ckpt10` | `s21_colab_a100_ar5e5c20_f40_tkl05_sib10_ar10_cful30_lr5e6` | 10 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_7_vm2_ckpt30_mh10_ckpt20` | `bolt_b11_7_vm2_ckpt30_mh10` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_6_vm5_merge_global_r64_ckpt20` | `bolt_b11_6_vm5_merge_global_r64` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_4_vm7_axa_selfdistill_ckpt20` | `bolt_b11_4_vm7_axa_selfdistill` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_3_vm3_axd_t_b9g7_ckpt20` | `bolt_b11_3_vm3_axd_t_b9g7` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_2_vm9_ckpt30_t_axb_ckpt20` | `bolt_b11_2_vm9_ckpt30_t_axb` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b11_1_vm6_ckpt30_t_axa_ckpt20` | `bolt_b11_1_vm6_ckpt30_t_axa` | 20 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | — |
+| `bolt_b10_ax_g_vm2_feasible_mh10_ckpt20` | `bolt_b10_ax_g_vm2_feasible_mh10` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b10_ax_e_vm5_merge_global_r64_mh0_ckpt20` | `bolt_b10_ax_e_vm5_merge_global_r64_mh0` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b10_ax_d_vm3_brier4_tok2m60_ms2x_ckpt20` | `bolt_b10_ax_d_vm3_brier4_tok2m60_ms2x` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b10_ax_c_vm6_crown_brier2_ckpt20` | `bolt_b10_ax_c_vm6_crown_brier2` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b10_ax_b_vm9_ownrag_selfkd_ckpt20` | `bolt_b10_ax_b_vm9_ownrag_selfkd` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b10_ax_a_vm7_ctrl_mh0_ckpt20` | `bolt_b10_ax_a_vm7_ctrl_mh0` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax7_vm3_decoupled_abs_tok2m60_ckpt20` | `bolt_b9_ax7_vm3_decoupled_abs_tok2m60` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax6_vm8_oscar_freeze_mlp_ckpt20` | `bolt_b9_ax6_vm8_oscar_freeze_mlp` | 20 | `completed` | — | — | — | — | — | — | 35/40 | — | — | — | — |
+| `bolt_b9_ax6_vm8_oscar_freeze_mlp_ckpt10` | `bolt_b9_ax6_vm8_oscar_freeze_mlp` | 10 | `completed` | — | — | — | — | — | — | 35/40 | — | — | — | — |
+| `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp_ckpt20` | `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp` | 20 | `completed` | — | — | — | — | — | — | 35/40 | — | — | — | — |
+| `bolt_b9_ax5_vm2_ckpt17` | `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp` | 17 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp_ckpt10` | `bolt_b9_ax5_vm2_w20_1stage_freeze_mlp` | 10 | `completed` | — | — | — | — | — | — | 35/40 | — | — | — | — |
+| `bolt_b9_ax4_vm7_bridge2hop_only_ckpt20` | `bolt_b9_ax4_vm7_bridge2hop_only` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax3_vm5_merge_global_r64_ckpt20` | `bolt_b9_ax3_vm5_merge_global_r64` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax2_vm6_freeze_mlp_ckpt20` | `bolt_b9_ax2_vm6_freeze_mlp` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_b9_ax1_vm9_fulllora_ws_ckpt20` | `bolt_b9_ax1_vm9_fulllora_ws` | 20 | `completed` | — | — | — | — | — | — | — | — | — | — | — |
+| `bolt_w20_omega_oscar_r32_final25` | `bolt_w20_omega_oscar_r32_dpo25` | 25 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | 0/50 |
+| `bolt_w20_omega_v2_directeos_ckpt10` | `bolt_w20_omega_v2_privkl6_directeos` | 10 | `completed` | — | — | — | — | — | — | 35/40 | — | — | — | 0/50 |
+| `bolt_w20_omega_v3_privkl6_ckpt240` | `bolt_w20_omega_v3_privkl6_240` | 240 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | 0/50 |
+| `bolt_w20c_clean_self_distill_final` | `bolt_w20c_clean_self_distill` | 120 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | 0/50 |
+| `bolt_w20b_ckpt90` | `bolt_w20b_qm10_brier25` | 90 | `completed` | — | — | — | — | — | — | 36/40 | — | — | — | 0/50 |
+
+## Active / Paused Runs
+
+| Run | Status | Host | Scope | r | LR | Steps | Notes |
+|---|---|---|---|---:|---:|---:|---|
+| `champion_base_r64_text240_kv60` | `paused` | `h100-new3` | `full_lora` | 64 | 5.0e-5 | 240 | Fresh rank-64 full-LoRA Stage 1 (--text-rag-only, lr=5e-5, seed=44) reached step 217/240 before eu-north1 drain/delete; ckpt60/120/180 safely backed up pending resume/Stage-2 on steady GPU. |
+| `direct_r32_fa5_plus22_kv70_text30_v44bal3` | `running` | `hopper-ph200-n4` | `fa_plus_22` | 32 | 5.0e-5 | 150 | 1-variable 5-layer sibling of direct_r32_kv70_text30_v44bal3 adding L22 Q4 (scope=fa_plus_22, 23:8,5:4,11:4,17:4,22:4): launching on pH200-n4. |
+| `direct_r32_kv70_text30_v44bal3` | `running` | `blackwell-npg4-es4` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student (r=32/alpha=64, uniform lr=5e-5, 11 KV / 5 text, v44_balanced_v3 + ood96 + conflict v2, 150/150 done in 36.9m): ckpt120 NEW ALL-TIME PURE 4L MONGREL-KV RECORD 46.80% (234/500, +2 Qs > w21_direct_mixed ckpt90, _abs 50.00% [15/30], FA 10.43%, GC 35/40); ckpt90 45.20% (226/500, _abs 63.33% [19/30], FA 13.19%, GC 35/40); ckpt150 & Locked-120/Suite1/HP500 evals live. |
+| `w21_direct_mixed_kv75_text25_r16_s150` | `running` | `blackwell-pg4-5` | `full_lora` | 16 | 5.0e-5 | 150 | Direct W21 mixed-route 75% KV / 25% text pure-weights 4L MongrelKV (ZERO W20 teacher KL): ckpt90 NEW ALL-TIME PURE 4L KV RECORD 46.40% (232/500, _abs 30.00% [9/30], FA 7.87%, GC 36/40, canonical L120 0.2671/0.2611/0.9750); ckpt120 45.60% (228/500, _abs 16.67% [5/30], FA 3.83%, GC 36/40, canonical L120 0.2814/0.2782/0.9917, HP500 0.1908 > RAG 0.1783 p=0.043, OOD 25/25); ckpt150 44.40% (222/500, _abs 33.33% [10/30], FA 8.30%, GC 36/40, canonical L120 0.3089/0.2895/0.9833, HP500 0.1982 > RAG 0.1730 p=0.003, Suite 1 0/600 front-gated / 0.74 standalone, OOD 25/25). |
+
+## Live Pareto Frontier (`model=bolt_e4b`, `commercial_only=true`)
+
+**Reference Text-RAG Baseline (`bolt_w20_clean_text_rag_from_base`):** `L120=0.3289`, `HP(hp500) F1=0.3551 / EM=16.2% / hit=66.6%`, `Wu25=42.80% (non-abs=45.11%, _abs=6.7%, FA=1.70%)`
+
+| Checkpoint | Tier | Gate | L120 (ΔRAG) | HP F1 (ΔRAG) | HP hit (ΔRAG) | Wu25 (ΔRAG) | Multi | `_abs` | FA |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `commercial_clean` | 36/40, S1:0 | 0.3089 (-2.00pp) | 0.1982 (-15.69pp) | 58.2% (-8.40pp) | 44.40% (+1.60pp) | 35.3% | 33.3% | 8.30% |
+| `bolt_b6_vm6_ckpt30` | `commercial_clean` | 36/40, S1:0 | 0.3293 (+0.04pp) | 0.2127 (—) | 63.0% (—) | 42.20% (-0.60pp) | 26.3% | 3.3% | 0.21% |
+| `bolt_b7_assertive_g4_2_ckpt5` | `commercial_clean` | 36/40, S1:0 | 0.3319 (+0.30pp) | 0.2320 (—) | 64.0% (—) | 42.00% (-0.80pp) | 27.1% | 6.7% | 0.85% |
+| `bolt_b5_oscar_r64_vm5_ckpt8` | `commercial_clean` | 36/40, S1:0 | 0.3147 (-1.42pp) | — (—) | 65.0% (—) | 42.00% (-0.80pp) | — | — | — |
+| `bolt_b5_ar5e5_g4_1_ckpt20` | `commercial_clean` | 36/40, S1:0 | 0.2692 (-5.97pp) | 0.2375 (—) | 65.0% (—) | 42.00% (-0.80pp) | 24.8% | 3.3% | 0.64% |
+| `bolt_b6_vm6_ckpt20` | `commercial_clean` | 36/40, S1:0 | 0.3417 (+1.28pp) | 0.2128 (—) | 63.0% (—) | 41.80% (-1.00pp) | — | 0.0% | 0.21% |
+| `bolt_w20_clean_rag_zeroshot_kv_final` | `commercial_clean` | 36/40, S1:0 | 0.2923 (-3.66pp) | 0.2110 (-14.41pp) | 63.4% (-3.20pp) | 41.20% (-1.60pp) | 26.3% | 13.3% | 3.19% |
+| `bolt_b5_cell_g_ckpt10` | `commercial_clean` | 36/40, S1:0 | 0.2761 (-5.28pp) | — (—) | 62.0% (—) | 41.20% (-1.60pp) | 29.3% | 13.3% | 3.40% |
+| `bolt_b7_r2_g4_1_ckpt5` | `commercial_clean` | 36/40, S1:0 | 0.3027 (-2.62pp) | 0.2345 (—) | 63.0% (—) | 40.80% (-2.00pp) | 24.8% | 3.3% | 1.06% |
+| `bolt_b7_assertive_g4_2_ckpt10` | `commercial_clean` | 36/40, S1:0 | 0.3230 (-0.59pp) | 0.2543 (—) | 67.0% (—) | 40.60% (-2.20pp) | — | — | — |
+| `bolt_b10_ax_d_vm3_brier4_tok2m60_ms2x_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3258 (-0.31pp) | 0.2383 (—) | 61.0% (—) | 40.20% (-2.60pp) | 24.8% | 3.3% | 0.21% |
+| `bolt_b9_ax6_vm8_ckpt30` | `commercial_clean` | 36/40, S1:ok | 0.2857 (-4.32pp) | 0.3176 (—) | 60.0% (—) | 40.20% (-2.60pp) | 26.3% | 16.7% | 4.04% |
+| `bolt_b11_1_vm6_ckpt30_t_axa_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3274 (-0.15pp) | 0.2924 (—) | 61.0% (—) | 40.00% (-2.80pp) | 22.6% | 6.7% | 0.85% |
+| `bolt_b9_ax7_vm3_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3174 (-1.15pp) | 0.1958 (—) | 61.0% (—) | 40.00% (-2.80pp) | 21.8% | 6.7% | 0.43% |
+| `bolt_b9_ax3_vm5_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3219 (-0.70pp) | 0.2410 (—) | 57.0% (—) | 39.80% (-3.00pp) | 23.3% | 3.3% | 0.43% |
+| `bolt_b9_ax4_vm7_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3175 (-1.14pp) | 0.3135 (—) | 59.0% (—) | 39.60% (-3.20pp) | 21.8% | 6.7% | 0.85% |
+| `bolt_b10_ax_c_vm6_crown_brier2_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3118 (-1.71pp) | 0.2326 (—) | 56.0% (—) | 39.60% (-3.20pp) | 22.6% | 6.7% | 0.64% |
+| `bolt_b6_dpo_g4_1_ckpt5` | `commercial_clean` | 36/40, S1:0 | 0.3031 (-2.58pp) | 0.2300 (—) | 64.0% (—) | 39.60% (-3.20pp) | 24.1% | 3.3% | 0.64% |
+| `bolt_b10_ax_e_vm5_merge_global_r64_mh0_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3006 (-2.83pp) | 0.2478 (—) | 58.0% (—) | 39.60% (-3.20pp) | 23.3% | 3.3% | 0.21% |
+| `bolt_b11_7_vm2_ckpt30_mh10_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.2998 (-2.91pp) | 0.2637 (—) | 55.0% (—) | 39.40% (-3.40pp) | 22.6% | 6.7% | 0.43% |
+| `bolt_b11_5_vm8_oscar_selfdistill_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.2792 (-4.97pp) | 0.3389 (—) | 56.0% (—) | 39.40% (-3.40pp) | 24.1% | 16.7% | 5.96% |
+| `bolt_b11_2_vm9_ckpt30_t_axb_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3205 (-0.84pp) | 0.3014 (—) | 60.0% (—) | 39.20% (-3.60pp) | 21.8% | 3.3% | 0.64% |
+| `bolt_b10_ax_g_vm2_feasible_mh10_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3067 (-2.22pp) | 0.2420 (—) | 57.0% (—) | 39.20% (-3.60pp) | 21.8% | 6.7% | 0.43% |
+| `bolt_b10_ax_h_colab_g4_1_1stage_crown_ckpt30` | `commercial_clean` | 36/40, S1:ok | 0.2756 (-5.33pp) | 0.3351 (—) | 62.0% (—) | 39.20% (-3.60pp) | — | 20.0% | 12.77% |
+| `bolt_b9_ax2_vm6_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3168 (-1.21pp) | 0.2508 (—) | 56.0% (—) | 39.00% (-3.80pp) | 22.6% | 6.7% | 0.64% |
+| `bolt_b10_ax_b_vm9_ownrag_selfkd_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3119 (-1.70pp) | 0.3035 (—) | 62.0% (—) | 39.00% (-3.80pp) | 21.8% | 6.7% | 1.06% |
+| `bolt_b10_ax_i_colab_a100_2_zeroteacher_r64_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.2979 (-3.10pp) | 0.3060 (—) | 58.0% (—) | 38.80% (-4.00pp) | 24.1% | 20.0% | 8.94% |
+| `bolt_b10_ax_f_vm8_oscar_freezemlp_mh0_ckpt30` | `commercial_clean` | 36/40, S1:ok | 0.2797 (-4.92pp) | 0.3102 (—) | 64.0% (—) | 38.60% (-4.20pp) | 24.1% | 13.3% | 5.53% |
+| `bolt_b10_ax_a_vm7_ctrl_mh0_ckpt10` | `commercial_clean` | 36/40, S1:ok | 0.3623 (+3.34pp) | 0.2464 (—) | 59.0% (—) | 38.20% (-4.60pp) | 21.1% | 0.0% | 0.21% |
+| `bolt_b9_ax5_vm2_ckpt30` | `commercial_clean` | 36/40, S1:ok | 0.2590 (-6.99pp) | 0.3550 (—) | 59.0% (—) | 37.60% (-5.20pp) | 21.8% | 10.0% | 7.87% |
+| `bolt_w19f_pure_final` | `commercial_clean` | 36/40, S1:0 | 0.3439 (+1.50pp) | 0.2756 (-7.95pp) | 56.8% (-9.80pp) | 37.20% (-5.60pp) | — | 23.3% | 5.11% |
+| `bolt_b11_8_colab_g4_1_1stage_w20_ckpt20` | `commercial_clean` | 36/40, S1:ok | 0.2542 (-7.47pp) | 0.3531 (—) | 56.0% (—) | 37.00% (-5.80pp) | 19.6% | 26.7% | 12.77% |
+| `bolt_w20_omega_oscar_r32_final25` | `commercial_clean` | 36/40, S1:0 | — (—) | 0.4766 (—) | 53.0% (—) | — (—) | — | — | — |
+
+## Quarantined Research-Only Checkpoints (`research_only_squad2`)
+
+| Checkpoint | Run | Step | Wu25 | FA | GenCap | L120 Sym | HP100 F1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `bolt_b8_gold_e_ckpt10` | `bolt_b8_gold_e_vm9` | 10 | 41.00% | 0.43% | 36/40 | 0.3454 | 0.3983 |
+| `bolt_b8_pareto_crown2_ckpt10` | `bolt_b8_pareto_crown2_g4_2` | 10 | 39.00% | 3.62% | 36/40 | 0.2752 | 0.3654 |
+| `bolt_b8_pareto_crown1_ckpt10` | `bolt_b8_pareto_crown1_g4_1` | 10 | 38.40% | 5.96% | 36/40 | 0.2846 | 0.3716 |
+| `bolt_b8_gold_f_ckpt10` | `bolt_b8_gold_f_vm3` | 10 | 38.20% | 0.21% | 36/40 | 0.3035 | 0.3515 |
+| `bolt_b8_gold_i_ckpt20` | `bolt_b8_gold_i_vm8` | 20 | 36.80% | 4.04% | 36/40 | 0.2817 | 0.4109 |
+| `bolt_b8_s2_vm2_ckpt5` | `bolt_b8_s2_vm2_balanced` | 5 | — | — | 36/40 | 0.3323 | 0.2041 |
+| `bolt_b8_s2_vm7_ckpt10` | `bolt_b8_s2_vm7_wu25first` | 10 | — | — | 36/40 | 0.3312 | 0.2158 |
+| `bolt_b8_s2_vm3_ckpt5` | `bolt_b8_s2_vm3_strongbv4` | 5 | — | — | 36/40 | 0.3237 | 0.2184 |
+| `bolt_b8_s2_vm5_ckpt5` | `bolt_b8_s2_vm5_oscar_r64` | 5 | — | — | 36/40 | 0.3220 | 0.2257 |
+| `bolt_b8_pareto_d2_ckpt8` | `bolt_b8_pareto_d2_vm7` | 8 | — | — | 36/40 | 0.3136 | 0.2289 |
+| `bolt_b8_gold_h_ckpt16` | `bolt_b8_gold_h_vm5` | 16 | — | — | 36/40 | 0.2986 | 0.2410 |
+| `bolt_b8_pareto_c2_ckpt8` | `bolt_b8_pareto_c2_vm6` | 8 | — | — | 36/40 | 0.2811 | 0.2448 |
+| `bolt_b8_gold_h_ckpt12` | `bolt_b8_gold_h_vm5` | 12 | — | — | 36/40 | 0.2809 | 0.2334 |
+| `bolt_b8_gold_c_ckpt20` | `bolt_b8_gold_c_vm6` | 20 | — | 0.00% | 35/40 | 0.2371 | 0.4816 |
+| `bolt_b8_gold_a_ckpt20` | `bolt_b8_gold_a_g4_1` | 20 | — | 0.00% | 35/40 | 0.2274 | 0.4989 |
+| `bolt_b8_gold_g_ckpt20` | `bolt_b8_gold_g_vm2` | 20 | — | 0.00% | 35/40 | 0.2216 | 0.4716 |
+| `bolt_b8_gold_d_ckpt20` | `bolt_b8_gold_d_vm7` | 20 | — | 0.00% | 35/40 | 0.1565 | 0.4848 |
+| `bolt_b8_s1_g4_2_frac50_ckpt20` | `bolt_b8_s1_g4_2_frac50_highabs` | 20 | — | 24.60% | 36/40 | 0.1564 | 0.4872 |
+| `bolt_b8_gold_b_ckpt20` | `bolt_b8_gold_b_g4_2` | 20 | — | 0.00% | 35/40 | 0.1424 | 0.4950 |
+

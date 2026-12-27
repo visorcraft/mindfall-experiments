@@ -17,8 +17,8 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Result, TrialDbError};
 use crate::models::{
-    hex_encode, validate_commercial_provenance, CheckpointRecord, FailureTraceRecord,
-    RetiredHypothesisRecord, RunRecord,
+    hex_encode, model_family_slug, parse_model_family_alias, validate_commercial_provenance,
+    CheckpointRecord, FailureTraceRecord, RetiredHypothesisRecord, RunRecord, MODEL_PARTITIONS,
 };
 use crate::schema::{ensure_schema, ALL_TABLES};
 
@@ -1188,6 +1188,125 @@ fn hash_ledger_file_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update([0u8]);
     hasher.update((bytes.len() as u64).to_le_bytes());
     hasher.update(bytes);
+}
+
+pub fn is_partitioned_ledger_root(ledger_root: &Path) -> bool {
+    if any_required_ledger_exists(ledger_root) {
+        return false;
+    }
+    MODEL_PARTITIONS
+        .iter()
+        .any(|(slug, _)| all_required_ledgers_exist(&ledger_root.join(slug)))
+}
+
+#[derive(Debug, Clone)]
+pub struct PartitionTarget {
+    pub model_family: Option<&'static str>,
+    pub slug: Option<&'static str>,
+    pub db_dir: PathBuf,
+    pub ledger_dir: PathBuf,
+}
+
+fn path_tail_slug(path: &Path) -> Option<(&'static str, &'static str)> {
+    let tail = path.file_name()?.to_str()?;
+    for (slug, fam) in MODEL_PARTITIONS {
+        if tail.eq_ignore_ascii_case(slug) {
+            return Some((*slug, *fam));
+        }
+    }
+    None
+}
+
+/// Resolve one or more `(db_dir, ledger_dir)` targets from `--db-dir`, `--ledger-dir`,
+/// and optional `--model bolt|qwen4|cascade3` (or canonical family names).
+///
+/// Supports both:
+/// - Per-model partitioned repositories (`db/{bolt,qwen4,cascade3}/` + `ledger/{bolt,qwen4,cascade3}/`)
+/// - Flat single-ledger directories (used by standalone stores and unit tests).
+pub fn resolve_partition_targets(
+    db_root: &Path,
+    ledger_root: &Path,
+    model_opt: Option<&str>,
+) -> Result<Vec<PartitionTarget>> {
+    if let Some(m) = model_opt {
+        let canonical = parse_model_family_alias(m)?;
+        let slug = model_family_slug(canonical)?;
+        let ledger_already_scoped = path_tail_slug(ledger_root).map(|(s, _)| s) == Some(slug);
+        let db_already_scoped = path_tail_slug(db_root).map(|(s, _)| s) == Some(slug);
+        let use_subdir = !ledger_already_scoped
+            && (all_required_ledgers_exist(&ledger_root.join(slug))
+                || is_partitioned_ledger_root(ledger_root));
+        let ledger_dir = if use_subdir {
+            ledger_root.join(slug)
+        } else {
+            ledger_root.to_path_buf()
+        };
+        let db_dir = if use_subdir && !db_already_scoped {
+            db_root.join(slug)
+        } else {
+            db_root.to_path_buf()
+        };
+        return Ok(vec![PartitionTarget {
+            model_family: Some(canonical),
+            slug: Some(slug),
+            db_dir,
+            ledger_dir,
+        }]);
+    }
+
+    if let Some((slug, canonical)) = path_tail_slug(db_root) {
+        let ledger_dir = if path_tail_slug(ledger_root).map(|(s, _)| s) == Some(slug) {
+            ledger_root.to_path_buf()
+        } else if all_required_ledgers_exist(&ledger_root.join(slug))
+            || is_partitioned_ledger_root(ledger_root)
+        {
+            ledger_root.join(slug)
+        } else {
+            ledger_root.to_path_buf()
+        };
+        return Ok(vec![PartitionTarget {
+            model_family: Some(canonical),
+            slug: Some(slug),
+            db_dir: db_root.to_path_buf(),
+            ledger_dir,
+        }]);
+    }
+
+    if let Some((slug, canonical)) = path_tail_slug(ledger_root) {
+        let db_dir = if path_tail_slug(db_root).map(|(s, _)| s) == Some(slug) {
+            db_root.to_path_buf()
+        } else {
+            db_root.join(slug)
+        };
+        return Ok(vec![PartitionTarget {
+            model_family: Some(canonical),
+            slug: Some(slug),
+            db_dir,
+            ledger_dir: ledger_root.to_path_buf(),
+        }]);
+    }
+
+    if is_partitioned_ledger_root(ledger_root) {
+        let mut targets = Vec::new();
+        for (slug, canonical) in MODEL_PARTITIONS {
+            if all_required_ledgers_exist(&ledger_root.join(slug)) {
+                targets.push(PartitionTarget {
+                    model_family: Some(*canonical),
+                    slug: Some(*slug),
+                    db_dir: db_root.join(slug),
+                    ledger_dir: ledger_root.join(slug),
+                });
+            }
+        }
+        return Ok(targets);
+    }
+
+    Ok(vec![PartitionTarget {
+        model_family: None,
+        slug: None,
+        db_dir: db_root.to_path_buf(),
+        ledger_dir: ledger_root.to_path_buf(),
+    }])
 }
 
 fn compute_ledger_digest(ledger_dir: &Path) -> Result<String> {

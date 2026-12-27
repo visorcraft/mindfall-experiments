@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, TrialDbError};
 use crate::models::{
-    validate_commercial_provenance, validate_public_hygiene, CheckpointRecord, KnobDiff, KnobsSpec,
-    RetiredHypothesisRecord, RunRecord, VALID_LICENSE_TIERS, VALID_MODEL_FAMILIES, VALID_STAGES,
+    parse_model_family_alias, validate_commercial_provenance, validate_public_hygiene,
+    CheckpointRecord, KnobDiff, KnobsSpec, RetiredHypothesisRecord, RunRecord, VALID_LICENSE_TIERS,
+    VALID_STAGES,
 };
 use crate::store::RegistryStore;
 
@@ -184,11 +185,7 @@ pub async fn check_candidate(
     threshold: f64,
     top_k: usize,
 ) -> Result<DedupCheckReport> {
-    if !VALID_MODEL_FAMILIES.contains(&model_family) {
-        return Err(TrialDbError::Validation(format!(
-            "invalid model_family '{model_family}' (expected one of {VALID_MODEL_FAMILIES:?})"
-        )));
-    }
+    let model_family = parse_model_family_alias(model_family)?;
     if !threshold.is_finite() || threshold < 0.0 {
         return Err(TrialDbError::Validation(format!(
             "invalid micro-sweep threshold '{threshold}' (must be finite and >= 0.0)"

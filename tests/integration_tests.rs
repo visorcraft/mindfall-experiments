@@ -9,7 +9,7 @@ use trial_db::ingest::{
 };
 use trial_db::models::{
     validate_public_hygiene, CheckpointRecord, FailureTraceRecord, KnobsSpec,
-    RetiredHypothesisRecord, RunRecord, MAX_SNIPPET_CHARS,
+    RetiredHypothesisRecord, RunRecord, MAX_SNIPPET_CHARS, MODEL_PARTITIONS,
 };
 use trial_db::store::{
     batches_to_json_rows, read_jsonl, RegistryStore, CHECKPOINTS_LEDGER, FAILURE_TRACES_LEDGER,
@@ -20,11 +20,75 @@ fn repo_ledger_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ledger")
 }
 
+fn repo_partition_dir(slug: &str) -> PathBuf {
+    repo_ledger_dir().join(slug)
+}
+
+/// Materialize a combined single-directory view of all 3 canonical per-model
+/// ledgers (`ledger/{bolt,qwen4,cascade3}/`) into `base/combined_ledger` for
+/// multi-family store tests that operate on a flat ledger directory.
+fn combined_seed_ledger(base: &std::path::Path) -> PathBuf {
+    let out = base.join("combined_ledger");
+    std::fs::create_dir_all(&out).unwrap();
+    let mut all_runs: Vec<RunRecord> = Vec::new();
+    let mut all_ckpts: Vec<CheckpointRecord> = Vec::new();
+    let mut all_traces: Vec<FailureTraceRecord> = Vec::new();
+    let mut seen_hyps = std::collections::HashSet::new();
+    let mut all_hyps: Vec<RetiredHypothesisRecord> = Vec::new();
+
+    for (slug, _) in MODEL_PARTITIONS {
+        let p = repo_partition_dir(slug);
+        all_runs.extend(read_jsonl::<RunRecord>(&p.join(RUNS_LEDGER)).unwrap());
+        all_ckpts.extend(read_jsonl::<CheckpointRecord>(&p.join(CHECKPOINTS_LEDGER)).unwrap());
+        all_traces
+            .extend(read_jsonl::<FailureTraceRecord>(&p.join(FAILURE_TRACES_LEDGER)).unwrap());
+        for h in read_jsonl::<RetiredHypothesisRecord>(&p.join(RETIRED_HYPOTHESES_LEDGER)).unwrap()
+        {
+            if seen_hyps.insert(h.hyp_id.clone()) {
+                all_hyps.push(h);
+            }
+        }
+    }
+
+    let write_lines = |fname: &str, lines: Vec<String>| {
+        std::fs::write(out.join(fname), format!("{}\n", lines.join("\n"))).unwrap();
+    };
+    write_lines(
+        RUNS_LEDGER,
+        all_runs
+            .iter()
+            .map(|r| serde_json::to_string(r).unwrap())
+            .collect(),
+    );
+    write_lines(
+        CHECKPOINTS_LEDGER,
+        all_ckpts
+            .iter()
+            .map(|c| serde_json::to_string(c).unwrap())
+            .collect(),
+    );
+    write_lines(
+        FAILURE_TRACES_LEDGER,
+        all_traces
+            .iter()
+            .map(|t| serde_json::to_string(t).unwrap())
+            .collect(),
+    );
+    write_lines(
+        RETIRED_HYPOTHESES_LEDGER,
+        all_hyps
+            .iter()
+            .map(|h| serde_json::to_string(h).unwrap())
+            .collect(),
+    );
+    out
+}
+
 #[tokio::test]
 async fn mongreldb_persistence_reopen_indexes_and_sql() {
     let dir = tempdir().unwrap();
     let db_dir = dir.path().join("db");
-    let ledger_dir = repo_ledger_dir();
+    let ledger_dir = combined_seed_ledger(dir.path());
 
     // 1. Rebuild MongrelDB from canonical seed ledger and verify .sr + indexes.
     {
@@ -128,7 +192,7 @@ async fn mongreldb_persistence_reopen_indexes_and_sql() {
 async fn prelaunch_dedup_microsweep_and_retired_hypothesis_guards() {
     let dir = tempdir().unwrap();
     let db_dir = dir.path().join("db");
-    let (store, _) = RegistryStore::rebuild(&db_dir, repo_ledger_dir())
+    let (store, _) = RegistryStore::rebuild(&db_dir, combined_seed_ledger(dir.path()))
         .await
         .unwrap();
 
@@ -389,7 +453,7 @@ async fn prelaunch_dedup_microsweep_and_retired_hypothesis_guards() {
 async fn causal_effects_pareto_and_panel_export_work_on_live_backfill() {
     let dir = tempdir().unwrap();
     let db_dir = dir.path().join("db");
-    let (store, _) = RegistryStore::rebuild(&db_dir, repo_ledger_dir())
+    let (store, _) = RegistryStore::rebuild(&db_dir, combined_seed_ledger(dir.path()))
         .await
         .unwrap();
 
@@ -686,47 +750,105 @@ async fn ingest_roundtrip_and_public_hygiene_enforcement() {
 
 #[test]
 fn canonical_seed_ledgers_pass_strict_open_repo_hygiene() {
-    let ledger_dir = repo_ledger_dir();
-    let runs: Vec<RunRecord> = read_jsonl(&ledger_dir.join(RUNS_LEDGER)).unwrap();
-    let ckpts: Vec<CheckpointRecord> = read_jsonl(&ledger_dir.join(CHECKPOINTS_LEDGER)).unwrap();
-    let traces: Vec<FailureTraceRecord> =
-        read_jsonl(&ledger_dir.join(FAILURE_TRACES_LEDGER)).unwrap();
-    let hyps: Vec<RetiredHypothesisRecord> =
-        read_jsonl(&ledger_dir.join(RETIRED_HYPOTHESES_LEDGER)).unwrap();
+    let mut total_runs = 0usize;
+    let mut total_ckpts = 0usize;
+    let mut total_traces = 0usize;
+    let mut unique_hyps = std::collections::HashSet::new();
 
-    assert!(runs.len() >= 35);
-    assert!(ckpts.len() >= 38);
-    assert!(traces.len() >= 24);
-    assert!(hyps.len() >= 20);
+    for (slug, expected_family) in MODEL_PARTITIONS {
+        let ledger_dir = repo_partition_dir(slug);
+        let runs: Vec<RunRecord> = read_jsonl(&ledger_dir.join(RUNS_LEDGER)).unwrap();
+        let ckpts: Vec<CheckpointRecord> =
+            read_jsonl(&ledger_dir.join(CHECKPOINTS_LEDGER)).unwrap();
+        let traces: Vec<FailureTraceRecord> =
+            read_jsonl(&ledger_dir.join(FAILURE_TRACES_LEDGER)).unwrap();
+        let hyps: Vec<RetiredHypothesisRecord> =
+            read_jsonl(&ledger_dir.join(RETIRED_HYPOTHESES_LEDGER)).unwrap();
 
-    for r in &runs {
-        r.validate()
-            .unwrap_or_else(|e| panic!("run {}: {e}", r.run_id));
-        assert_eq!(
-            r.config_hash.len(),
-            64,
-            "run {} must carry a 64-hex canonical config_hash in ledger/runs.jsonl",
-            r.run_id
-        );
-        assert_eq!(
-            r.config_hash,
-            r.compute_config_hash(),
-            "run {} config_hash in ledger/runs.jsonl drifted from canonical SHA-256",
-            r.run_id
-        );
+        assert!(!runs.is_empty(), "partition {slug} must have runs");
+        assert!(!ckpts.is_empty(), "partition {slug} must have checkpoints");
+        assert!(!hyps.is_empty(), "partition {slug} must have hypotheses");
+
+        let by_id: std::collections::HashMap<&str, &RunRecord> =
+            runs.iter().map(|r| (r.run_id.as_str(), r)).collect();
+
+        for r in &runs {
+            assert_eq!(
+                r.model_family, *expected_family,
+                "partition {slug} must contain only {expected_family}, found {} on {}",
+                r.model_family, r.run_id
+            );
+            r.validate()
+                .unwrap_or_else(|e| panic!("run {}: {e}", r.run_id));
+            assert_eq!(
+                r.config_hash.len(),
+                64,
+                "run {} must carry a 64-hex canonical config_hash in ledger/{slug}/runs.jsonl",
+                r.run_id
+            );
+            assert_eq!(
+                r.config_hash,
+                r.compute_config_hash(),
+                "run {} config_hash in ledger/{slug}/runs.jsonl drifted from canonical SHA-256",
+                r.run_id
+            );
+            if let Some(pid) = r.parent_run_id.as_deref() {
+                let parent = by_id.get(pid).unwrap_or_else(|| {
+                    panic!(
+                        "parent {pid} of {} must exist inside partition {slug}",
+                        r.run_id
+                    )
+                });
+                assert!(
+                    parent.created_at <= r.created_at,
+                    "parent {pid} ({}) must not post-date child {} ({})",
+                    parent.created_at,
+                    r.run_id,
+                    r.created_at
+                );
+            }
+        }
+        for c in &ckpts {
+            assert!(
+                by_id.contains_key(c.run_id.as_str()),
+                "ckpt {} references missing run {} in partition {slug}",
+                c.ckpt_id,
+                c.run_id
+            );
+            c.validate()
+                .unwrap_or_else(|e| panic!("ckpt {}: {e}", c.ckpt_id));
+        }
+        for t in &traces {
+            assert!(
+                by_id.contains_key(t.run_id.as_str()),
+                "trace {} references missing run {} in partition {slug}",
+                t.trace_id,
+                t.run_id
+            );
+            t.validate()
+                .unwrap_or_else(|e| panic!("trace {}: {e}", t.trace_id));
+        }
+        for h in &hyps {
+            assert!(
+                h.model_family == *expected_family || h.model_family == "all",
+                "partition {slug} hyp {} has unexpected model_family {}",
+                h.hyp_id,
+                h.model_family
+            );
+            h.validate()
+                .unwrap_or_else(|e| panic!("hyp {}: {e}", h.hyp_id));
+            unique_hyps.insert(h.hyp_id.clone());
+        }
+
+        total_runs += runs.len();
+        total_ckpts += ckpts.len();
+        total_traces += traces.len();
     }
-    for c in &ckpts {
-        c.validate()
-            .unwrap_or_else(|e| panic!("ckpt {}: {e}", c.ckpt_id));
-    }
-    for t in &traces {
-        t.validate()
-            .unwrap_or_else(|e| panic!("trace {}: {e}", t.trace_id));
-    }
-    for h in &hyps {
-        h.validate()
-            .unwrap_or_else(|e| panic!("hyp {}: {e}", h.hyp_id));
-    }
+
+    assert!(total_runs >= 120);
+    assert!(total_ckpts >= 190);
+    assert!(total_traces >= 37);
+    assert!(unique_hyps.len() >= 31);
 }
 
 #[tokio::test]
@@ -950,13 +1072,15 @@ fn cli_binary_enforces_fail_closed_exit_codes_and_runs_sql() {
         String::from_utf8_lossy(&passed.stderr)
     );
 
-    // 4. Direct DataFusion SQL subcommand exits 0 and returns JSON rows.
+    // 4. Direct DataFusion SQL subcommand exits 0 and returns JSON rows (targeting bolt partition).
     let sql = Command::new(bin)
         .args([
             "--db-dir",
             db_dir.to_str().unwrap(),
             "--ledger-dir",
             ledger_dir.to_str().unwrap(),
+            "--model",
+            "bolt",
             "sql",
             "SELECT COUNT(*) AS n FROM runs",
             "--format",
@@ -1249,7 +1373,7 @@ async fn verifier_round1_regressions_p0_and_p1() {
 
     // Live seed backfill checks for [P1-3] + [P1-4] + [P1-5].
     let seed_db = dir.path().join("seed_db");
-    let (seed_store, _) = RegistryStore::rebuild(&seed_db, repo_ledger_dir())
+    let (seed_store, _) = RegistryStore::rebuild(&seed_db, combined_seed_ledger(dir.path()))
         .await
         .unwrap();
 
@@ -1384,10 +1508,11 @@ async fn audit_r2_p0_and_p1_regressions() {
     let bin = env!("CARGO_BIN_EXE_trial-db");
     let dir = tempdir().unwrap();
 
-    // [P0-2] Fresh clone (no db/ yet): `trial-db check` MUST auto-sync ledger/ and block duplicates!
+    // [P0-2] Fresh clone (no db/ yet): `trial-db check` MUST auto-sync ledger/bolt/ and block duplicates!
     let fresh_db = dir.path().join("fresh_clone_db");
     assert!(!fresh_db.exists());
-    let runs_seed: Vec<RunRecord> = read_jsonl(&repo_ledger_dir().join(RUNS_LEDGER)).unwrap();
+    let runs_seed: Vec<RunRecord> =
+        read_jsonl(&repo_partition_dir("bolt").join(RUNS_LEDGER)).unwrap();
     let ax1_seed = runs_seed
         .iter()
         .find(|r| r.run_id == "bolt_b9_ax1_vm9_fulllora_ws")
@@ -1429,14 +1554,15 @@ async fn audit_r2_p0_and_p1_regressions() {
 
     // [P0-2] Missing required ledger files MUST fail closed on `sync` and `rebuild`
     // WITHOUT wiping an existing valid MongrelDB!
+    let bolt_fresh_db = fresh_db.join("bolt");
     let partial_ledger = dir.path().join("partial_ledger");
     std::fs::create_dir_all(&partial_ledger).unwrap();
     std::fs::write(partial_ledger.join(RUNS_LEDGER), "{invalid json\n").unwrap();
-    assert!(RegistryStore::rebuild(&fresh_db, &partial_ledger)
+    assert!(RegistryStore::rebuild(&bolt_fresh_db, &partial_ledger)
         .await
         .is_err());
-    // Original valid db/ MUST remain intact after failed rebuild!
-    let intact = RegistryStore::open_or_create(&fresh_db, repo_ledger_dir())
+    // Original valid db/bolt MUST remain intact after failed rebuild!
+    let intact = RegistryStore::open_or_create(&bolt_fresh_db, repo_partition_dir("bolt"))
         .await
         .unwrap();
     assert!(intact.load_runs_via_sql(None).await.unwrap().len() >= 60);
@@ -1618,13 +1744,21 @@ async fn audit_r2_p0_and_p1_regressions() {
 
     // [P1-2] Historical s62 separation + HP500 non-duplication + final Batch 9 Wu25 Judges!
     let seed_ckpts = intact.load_checkpoints_via_sql().await.unwrap();
-    for s62_id in [
-        "bolt_w20b_ckpt90",
-        "bolt_w20c_clean_self_distill_final",
-        "qwen4_q1a_final80",
-        "cascade3_c1a_final80",
-    ] {
+    for s62_id in ["bolt_w20b_ckpt90", "bolt_w20c_clean_self_distill_final"] {
         let c = seed_ckpts.iter().find(|x| x.ckpt_id == s62_id).unwrap();
+        assert!(
+            c.l120_sym.is_none(),
+            "{s62_id} s62 metric must NOT pollute l120_sym"
+        );
+        assert!(c.telemetry_json.contains("s62_sym"));
+    }
+    for (slug, s62_id) in [
+        ("qwen4", "qwen4_q1a_final80"),
+        ("cascade3", "cascade3_c1a_final80"),
+    ] {
+        let p_ckpts: Vec<CheckpointRecord> =
+            read_jsonl(&repo_partition_dir(slug).join(CHECKPOINTS_LEDGER)).unwrap();
+        let c = p_ckpts.iter().find(|x| x.ckpt_id == s62_id).unwrap();
         assert!(
             c.l120_sym.is_none(),
             "{s62_id} s62 metric must NOT pollute l120_sym"
@@ -1696,6 +1830,8 @@ async fn audit_r2_p0_and_p1_regressions() {
             fresh_db.to_str().unwrap(),
             "--ledger-dir",
             repo_ledger_dir().to_str().unwrap(),
+            "--model",
+            "bolt",
             "sql",
             "DELETE FROM runs WHERE run_id = 'bolt_base_frozen'",
         ])
@@ -1715,16 +1851,7 @@ async fn verifier_round3_write_path_sync_and_lineage_regressions() {
     let dir = tempdir().unwrap();
 
     // Copy canonical ledgers into a scratch directory so we can test write-path CLI mutations safely.
-    let led_copy = dir.path().join("ledger");
-    std::fs::create_dir_all(&led_copy).unwrap();
-    for fname in [
-        RUNS_LEDGER,
-        CHECKPOINTS_LEDGER,
-        FAILURE_TRACES_LEDGER,
-        RETIRED_HYPOTHESES_LEDGER,
-    ] {
-        std::fs::copy(repo_ledger_dir().join(fname), led_copy.join(fname)).unwrap();
-    }
+    let led_copy = combined_seed_ledger(dir.path());
 
     // [P0-1] Fresh clone (no db/ yet): running `trial-db ingest --eval-json` patching a single field
     // on an existing checkpoint MUST sync db/ first, preserve all prior metrics (gencap/L120/Wu25),
@@ -1940,14 +2067,15 @@ async fn audit_r3_p0_and_p1_regressions() {
 
     // [P0-A] Partial ledger (1..3 files) MUST fail closed even when db/_meta ALREADY exists!
     let existing_db = dir.path().join("existing_db");
-    let (store_ok, _) = RegistryStore::rebuild(&existing_db, repo_ledger_dir())
+    let combined_led = combined_seed_ledger(dir.path());
+    let (store_ok, _) = RegistryStore::rebuild(&existing_db, &combined_led)
         .await
         .unwrap();
     drop(store_ok);
     let partial_led = dir.path().join("partial_led_3_files");
     std::fs::create_dir_all(&partial_led).unwrap();
     for fname in [RUNS_LEDGER, CHECKPOINTS_LEDGER, FAILURE_TRACES_LEDGER] {
-        std::fs::copy(repo_ledger_dir().join(fname), partial_led.join(fname)).unwrap();
+        std::fs::copy(combined_led.join(fname), partial_led.join(fname)).unwrap();
     }
     assert!(
         RegistryStore::open_synced(&existing_db, &partial_led)
@@ -1972,7 +2100,7 @@ async fn audit_r3_p0_and_p1_regressions() {
         FAILURE_TRACES_LEDGER,
         RETIRED_HYPOTHESES_LEDGER,
     ] {
-        std::fs::copy(repo_ledger_dir().join(fname), led_copy.join(fname)).unwrap();
+        std::fs::copy(combined_led.join(fname), led_copy.join(fname)).unwrap();
     }
     let write_sql_db = dir.path().join("write_sql_db");
     let _ = RegistryStore::rebuild(&write_sql_db, &led_copy)
@@ -2157,9 +2285,9 @@ async fn audit_r3_p0_and_p1_regressions() {
     .unwrap();
     assert!(ingest_runs_json(&store, &bad_hash_path).is_err());
 
-    // [P1-B] Zero parent-after-child UTC timestamp inversions in canonical ledger/runs.jsonl
+    // [P1-B] Zero parent-after-child UTC timestamp inversions across all 3 canonical partitions
     // AND Cascade 3 C1C_clean carries same_rag_kl=0.35 + nearmiss_batch_fraction=0.3125!
-    let runs_all: Vec<RunRecord> = read_jsonl(&repo_ledger_dir().join(RUNS_LEDGER)).unwrap();
+    let runs_all: Vec<RunRecord> = read_jsonl(&led_copy.join(RUNS_LEDGER)).unwrap();
     let by_id: std::collections::HashMap<&str, &RunRecord> =
         runs_all.iter().map(|r| (r.run_id.as_str(), r)).collect();
     for r in &runs_all {
@@ -2256,16 +2384,7 @@ async fn audit_r3_p0_and_p1_regressions() {
 async fn batch11_snapshot_ingest_and_hyps_022_024() {
     let dir = tempdir().unwrap();
     let db_dir = dir.path().join("b11_db");
-    let led_copy = dir.path().join("b11_ledger");
-    std::fs::create_dir_all(&led_copy).unwrap();
-    for fname in [
-        RUNS_LEDGER,
-        CHECKPOINTS_LEDGER,
-        FAILURE_TRACES_LEDGER,
-        RETIRED_HYPOTHESES_LEDGER,
-    ] {
-        std::fs::copy(repo_ledger_dir().join(fname), led_copy.join(fname)).unwrap();
-    }
+    let led_copy = combined_seed_ledger(dir.path());
 
     let (store, _) = RegistryStore::rebuild(&db_dir, &led_copy).await.unwrap();
 
@@ -3010,7 +3129,7 @@ async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
 
     // 7. Broadened HYP-031 guard covers qwen4_q1b_clean_b10 (not only qwen4_step_q1*)
     let seed_db = dir.path().join("seed_hyp31_db");
-    let (seed_store, _) = RegistryStore::rebuild(&seed_db, repo_ledger_dir())
+    let (seed_store, _) = RegistryStore::rebuild(&seed_db, repo_partition_dir("qwen4"))
         .await
         .unwrap();
     let q1b_unfiltered = KnobsSpec::parse_json(
@@ -3253,4 +3372,147 @@ async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
         ckpts_before_exists,
         "ledger/checkpoints.jsonl on disk MUST NOT be created/modified after failed snapshot bundle"
     );
+}
+
+#[tokio::test]
+async fn per_model_partition_db_cli_and_leaderboard_export() {
+    use std::process::Command;
+
+    let bin = env!("CARGO_BIN_EXE_trial-db");
+    let dir = tempdir().unwrap();
+    let db_root = dir.path().join("db");
+    let ledger_root = dir.path().join("ledger");
+
+    // Copy all 3 canonical per-model partitions into a scratch ledger root.
+    for (slug, _) in MODEL_PARTITIONS {
+        let src = repo_partition_dir(slug);
+        let dst = ledger_root.join(slug);
+        std::fs::create_dir_all(&dst).unwrap();
+        for fname in [
+            RUNS_LEDGER,
+            CHECKPOINTS_LEDGER,
+            FAILURE_TRACES_LEDGER,
+            RETIRED_HYPOTHESES_LEDGER,
+        ] {
+            std::fs::copy(src.join(fname), dst.join(fname)).unwrap();
+        }
+    }
+
+    // 1. `trial-db rebuild` materializes all 3 isolated per-model MongrelDB databases.
+    let rebuild = Command::new(bin)
+        .args([
+            "--db-dir",
+            db_root.to_str().unwrap(),
+            "--ledger-dir",
+            ledger_root.to_str().unwrap(),
+            "rebuild",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        rebuild.status.success(),
+        "partitioned rebuild failed: {}",
+        String::from_utf8_lossy(&rebuild.stderr)
+    );
+    for (slug, _) in MODEL_PARTITIONS {
+        assert!(
+            db_root.join(slug).join("_meta").is_dir(),
+            "missing MongrelDB _meta for partition {slug}"
+        );
+    }
+
+    // 2. `--model bolt|qwen4|cascade3` AND `--db db/<slug>` isolate SQL queries strictly by family.
+    for (slug, fam) in MODEL_PARTITIONS {
+        let sql_by_model = Command::new(bin)
+            .args([
+                "--db-dir",
+                db_root.to_str().unwrap(),
+                "--ledger-dir",
+                ledger_root.to_str().unwrap(),
+                "--model",
+                slug,
+                "sql",
+                "SELECT DISTINCT model_family FROM runs",
+                "--format",
+                "json",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            sql_by_model.status.success(),
+            "sql --model {slug} failed: {}",
+            String::from_utf8_lossy(&sql_by_model.stderr)
+        );
+        let rows: Vec<serde_json::Value> = serde_json::from_slice(&sql_by_model.stdout).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["model_family"].as_str(), Some(*fam));
+
+        let sql_by_db = Command::new(bin)
+            .args([
+                "--db",
+                db_root.join(slug).to_str().unwrap(),
+                "--ledger-dir",
+                ledger_root.to_str().unwrap(),
+                "sql",
+                "SELECT COUNT(*) AS n FROM checkpoints",
+                "--format",
+                "json",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            sql_by_db.status.success(),
+            "sql --db db/{slug} failed: {}",
+            String::from_utf8_lossy(&sql_by_db.stderr)
+        );
+        let cnt_rows: Vec<serde_json::Value> = serde_json::from_slice(&sql_by_db.stdout).unwrap();
+        assert!(cnt_rows[0]["n"].as_i64().unwrap() >= 8);
+    }
+
+    // 3. `trial-db sql` without `--model` or `--db db/<slug>` fails closed on partitioned root.
+    let ambig = Command::new(bin)
+        .args([
+            "--db-dir",
+            db_root.to_str().unwrap(),
+            "--ledger-dir",
+            ledger_root.to_str().unwrap(),
+            "sql",
+            "SELECT COUNT(*) FROM runs",
+        ])
+        .output()
+        .unwrap();
+    assert!(!ambig.status.success());
+
+    // 4. `trial-db export` generates leaderboard.{md,csv,jsonl} inside every model ledger directory.
+    let exp = Command::new(bin)
+        .args([
+            "--db-dir",
+            db_root.to_str().unwrap(),
+            "--ledger-dir",
+            ledger_root.to_str().unwrap(),
+            "export",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        exp.status.success(),
+        "export failed: {}",
+        String::from_utf8_lossy(&exp.stderr)
+    );
+    let bolt_md = std::fs::read_to_string(ledger_root.join("bolt").join("leaderboard.md")).unwrap();
+    assert!(bolt_md.contains("w21_v2_text_teacher_lowfa_r64_180_ckpt90"));
+    assert!(bolt_md.contains("w21_direct_mixed_kv75_text25_r16_s150_ckpt90"));
+    let casc_md =
+        std::fs::read_to_string(ledger_root.join("cascade3").join("leaderboard.md")).unwrap();
+    assert!(casc_md.contains("cascade3_c2a_w21_antifa_v2_ckpt90"));
+    let qwen_md =
+        std::fs::read_to_string(ledger_root.join("qwen4").join("leaderboard.md")).unwrap();
+    assert!(qwen_md.contains("qwen4_q1d_a_privfilter_antifa_ckpt20"));
+    assert!(qwen_md.contains("qwen4_q1d_b_noprivkl_purece_w21_ckpt10"));
+    for (slug, _) in MODEL_PARTITIONS {
+        assert!(ledger_root.join(slug).join("leaderboard.csv").is_file());
+        assert!(ledger_root.join(slug).join("leaderboard.jsonl").is_file());
+    }
 }

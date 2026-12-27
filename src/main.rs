@@ -3,15 +3,21 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use trial_db::analytics::{build_panel_export, compute_effects, compute_pareto};
+use serde::Serialize;
+use trial_db::analytics::{
+    build_panel_export, compute_effects, compute_pareto, export_model_leaderboard,
+};
 use trial_db::dedup::{check_candidate, DEFAULT_MICROSWEEP_THRESHOLD};
 use trial_db::error::{Result, TrialDbError};
 use trial_db::ingest::{
     ingest_eval_json, ingest_hypotheses_json, ingest_nebius_snapshot, ingest_runs_json,
     ingest_traces_json, ingest_train_summary, IngestReport,
 };
-use trial_db::models::KnobsSpec;
-use trial_db::store::{batches_to_json_rows, batches_to_markdown, RegistryStore};
+use trial_db::models::{parse_model_family_alias, KnobsSpec};
+use trial_db::store::{
+    batches_to_json_rows, batches_to_markdown, resolve_partition_targets, PartitionTarget,
+    RegistryStore,
+};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
@@ -25,13 +31,17 @@ enum OutputFormat {
     about = "Embedded MongrelDB + DataFusion SQL experiment registry for Mindfall & MongrelKV"
 )]
 struct Cli {
-    /// Path to the live MongrelDB database directory.
-    #[arg(long, global = true, default_value = "db")]
+    /// Path to the live MongrelDB database root (or per-model path like `db/bolt`).
+    #[arg(long = "db-dir", alias = "db", global = true, default_value = "db")]
     db_dir: PathBuf,
 
-    /// Path to the canonical diffable JSONL seed ledger directory.
+    /// Path to the canonical diffable JSONL seed ledger root (or per-model path like `ledger/bolt`).
     #[arg(long, global = true, default_value = "ledger")]
     ledger_dir: PathBuf,
+
+    /// Model family partition (`bolt`, `qwen4`, `cascade3`, or canonical `bolt_e4b`, `qwen4_35b`, `cascade3_30b`).
+    #[arg(long, global = true)]
+    model: Option<String>,
 
     #[command(subcommand)]
     command: Commands,
@@ -39,12 +49,12 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// Initialize MongrelDB tables and Bitmap/FM secondary indexes in db/.
+    /// Initialize MongrelDB tables and Bitmap/FM secondary indexes in db/ (or db/<model>/).
     Init,
 
     /// Idempotently sync ledger/*.jsonl into live MongrelDB db/ and flush .sr runs.
     Sync {
-        /// Write canonical SHA-256 config_hash values back into ledger/runs.jsonl before syncing.
+        /// Write canonical SHA-256 config_hash values back into runs.jsonl before syncing.
         #[arg(long, default_value_t = false)]
         write_hashes: bool,
 
@@ -52,7 +62,7 @@ enum Commands {
         format: OutputFormat,
     },
 
-    /// Rebuild db/ from scratch using ledger/*.jsonl and flush .sr sorted runs.
+    /// Rebuild db/ (or db/<model>/) from scratch using ledger files and flush .sr sorted runs.
     Rebuild {
         #[arg(long, value_enum, default_value = "markdown")]
         format: OutputFormat,
@@ -60,6 +70,12 @@ enum Commands {
 
     /// Report live MongrelDB row counts, .sr sorted runs, WAL status, and secondary indexes.
     Stats {
+        #[arg(long, value_enum, default_value = "markdown")]
+        format: OutputFormat,
+    },
+
+    /// Export per-model leaderboards (`leaderboard.md`, `leaderboard.csv`, `leaderboard.jsonl`) from MongrelDB SQL.
+    Export {
         #[arg(long, value_enum, default_value = "markdown")]
         format: OutputFormat,
     },
@@ -98,10 +114,6 @@ enum Commands {
 
     /// Mandatory pre-launch dedup, micro-sweep, and retired-hypothesis guard (fail-closed).
     Check {
-        /// Model family (`bolt_e4b`, `qwen4_35b`, `cascade3_30b`).
-        #[arg(long)]
-        model: String,
-
         /// Inline JSON string or `@path/to/knobs.json`.
         #[arg(long)]
         knobs_json: String,
@@ -121,9 +133,6 @@ enum Commands {
     /// Compute parent -> child causal deltas grouped by changed knob(s) via DataFusion SQL.
     Effects {
         #[arg(long)]
-        model: Option<String>,
-
-        #[arg(long)]
         knob: Option<String>,
 
         #[arg(long, value_enum, default_value = "markdown")]
@@ -132,9 +141,6 @@ enum Commands {
 
     /// Output the live Pareto frontier vs CleanTextRAG baseline via DataFusion SQL.
     Pareto {
-        #[arg(long, default_value = "bolt_e4b")]
-        model: String,
-
         #[arg(long, default_value_t = false)]
         commercial_only: bool,
 
@@ -147,9 +153,6 @@ enum Commands {
 
     /// Emit quantitative factor-effect, failure-cluster, anomaly & retired-rule brief for review panels.
     PanelExport {
-        #[arg(long, default_value = "bolt_e4b")]
-        model: String,
-
         #[arg(long, value_enum, default_value = "markdown")]
         format: OutputFormat,
     },
@@ -229,9 +232,6 @@ fn validate_readonly_sql(sql: &str) -> Result<()> {
             "SQL statement starting with '{first}' is blocked in read-only mode (pass --allow-write to permit mutations)"
         )));
     }
-    // Note: "REPLACE" is intentionally omitted from FORBIDDEN_MUTATING so benign
-    // scalar functions like `SELECT replace(notes, 'x', 'y') FROM runs` work, while
-    // `REPLACE INTO ...` is still blocked by ALLOWED_LEADING above.
     const FORBIDDEN_MUTATING: &[&str] = &[
         "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "COPY", "ATTACH",
         "DETACH", "GRANT", "REVOKE", "MERGE",
@@ -255,77 +255,198 @@ fn load_knobs_arg(arg: &str) -> Result<KnobsSpec> {
     KnobsSpec::parse_json(&raw)
 }
 
+fn require_single_target(targets: Vec<PartitionTarget>, cmd_name: &str) -> Result<PartitionTarget> {
+    if targets.len() == 1 {
+        Ok(targets.into_iter().next().unwrap())
+    } else {
+        Err(TrialDbError::Validation(format!(
+            "registry is partitioned by model family; pass `--model bolt|qwen4|cascade3` (or `--db db/<model>`) with `{cmd_name}`"
+        )))
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct PartitionExportSummary {
+    model_family: String,
+    slug: String,
+    runs: usize,
+    checkpoints: usize,
+    markdown_path: String,
+    csv_path: String,
+    jsonl_path: String,
+}
+
 async fn run_cli(cli: Cli) -> Result<ExitCode> {
     match cli.command {
         Commands::Init => {
-            let store = RegistryStore::open_or_create(&cli.db_dir, &cli.ledger_dir).await?;
-            let stats = store.storage_stats().await?;
-            println!(
-                "Initialized MongrelDB registry (tables=4, bitmap_indexes={}, fm_indexes={})",
-                stats.indexes.iter().filter(|i| i.kind == "Bitmap").count(),
-                stats.indexes.iter().filter(|i| i.kind == "FmIndex").count()
-            );
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            for t in targets {
+                let store = RegistryStore::open_or_create(&t.db_dir, &t.ledger_dir).await?;
+                let stats = store.storage_stats().await?;
+                let label = t.slug.unwrap_or("default");
+                println!(
+                    "Initialized MongrelDB registry [{label}] at '{}' (tables=4, bitmap_indexes={}, fm_indexes={})",
+                    t.db_dir.display(),
+                    stats.indexes.iter().filter(|i| i.kind == "Bitmap").count(),
+                    stats.indexes.iter().filter(|i| i.kind == "FmIndex").count()
+                );
+            }
             Ok(ExitCode::SUCCESS)
         }
         Commands::Sync {
             write_hashes,
             format,
         } => {
-            let store = RegistryStore::open_or_create(&cli.db_dir, &cli.ledger_dir).await?;
-            if write_hashes {
-                let _ = store.canonicalize_run_ledger_hashes()?;
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let mut all_stats = Vec::new();
+            for t in &targets {
+                let store = RegistryStore::open_or_create(&t.db_dir, &t.ledger_dir).await?;
+                if write_hashes {
+                    let _ = store.canonicalize_run_ledger_hashes()?;
+                }
+                let stats = store.sync()?;
+                all_stats.push((t.slug.unwrap_or("default").to_string(), stats));
             }
-            let stats = store.sync()?;
             match format {
-                OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&stats)?),
-                OutputFormat::Markdown => println!(
-                    "Synced MongrelDB: runs={}, checkpoints={}, failure_traces={}, retired_hypotheses={}, .sr_files={}, bitmap_idx={}, fm_idx={}",
-                    stats.runs,
-                    stats.checkpoints,
-                    stats.failure_traces,
-                    stats.retired_hypotheses,
-                    stats.sorted_run_files,
-                    stats.bitmap_indexes,
-                    stats.fm_indexes
-                ),
+                OutputFormat::Json => {
+                    if all_stats.len() == 1 {
+                        println!("{}", serde_json::to_string_pretty(&all_stats[0].1)?);
+                    } else {
+                        println!("{}", serde_json::to_string_pretty(&all_stats)?);
+                    }
+                }
+                OutputFormat::Markdown => {
+                    for (label, stats) in &all_stats {
+                        println!(
+                            "Synced MongrelDB [{label}]: runs={}, checkpoints={}, failure_traces={}, retired_hypotheses={}, .sr_files={}, bitmap_idx={}, fm_idx={}",
+                            stats.runs,
+                            stats.checkpoints,
+                            stats.failure_traces,
+                            stats.retired_hypotheses,
+                            stats.sorted_run_files,
+                            stats.bitmap_indexes,
+                            stats.fm_indexes
+                        );
+                    }
+                }
             }
             Ok(ExitCode::SUCCESS)
         }
         Commands::Rebuild { format } => {
-            let (_store, stats) = RegistryStore::rebuild(&cli.db_dir, &cli.ledger_dir).await?;
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let mut all_stats = Vec::new();
+            for t in &targets {
+                let (_store, stats) = RegistryStore::rebuild(&t.db_dir, &t.ledger_dir).await?;
+                all_stats.push((t.slug.unwrap_or("default").to_string(), stats));
+            }
             match format {
-                OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&stats)?),
-                OutputFormat::Markdown => println!(
-                    "Rebuilt MongrelDB cleanly: runs={}, checkpoints={}, failure_traces={}, retired_hypotheses={}, .sr_files={}, bitmap_idx={}, fm_idx={}",
-                    stats.runs,
-                    stats.checkpoints,
-                    stats.failure_traces,
-                    stats.retired_hypotheses,
-                    stats.sorted_run_files,
-                    stats.bitmap_indexes,
-                    stats.fm_indexes
-                ),
+                OutputFormat::Json => {
+                    if all_stats.len() == 1 {
+                        println!("{}", serde_json::to_string_pretty(&all_stats[0].1)?);
+                    } else {
+                        println!("{}", serde_json::to_string_pretty(&all_stats)?);
+                    }
+                }
+                OutputFormat::Markdown => {
+                    for (label, stats) in &all_stats {
+                        println!(
+                            "Rebuilt MongrelDB cleanly [{label}]: runs={}, checkpoints={}, failure_traces={}, retired_hypotheses={}, .sr_files={}, bitmap_idx={}, fm_idx={}",
+                            stats.runs,
+                            stats.checkpoints,
+                            stats.failure_traces,
+                            stats.retired_hypotheses,
+                            stats.sorted_run_files,
+                            stats.bitmap_indexes,
+                            stats.fm_indexes
+                        );
+                    }
+                }
             }
             Ok(ExitCode::SUCCESS)
         }
         Commands::Stats { format } => {
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
-            let stats = store.storage_stats().await?;
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let mut all_stats = Vec::new();
+            for t in &targets {
+                let store = RegistryStore::open_synced(&t.db_dir, &t.ledger_dir).await?;
+                let stats = store.storage_stats().await?;
+                all_stats.push((t.slug.unwrap_or("default").to_string(), stats));
+            }
             match format {
-                OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&stats)?),
+                OutputFormat::Json => {
+                    if all_stats.len() == 1 {
+                        println!("{}", serde_json::to_string_pretty(&all_stats[0].1)?);
+                    } else {
+                        println!("{}", serde_json::to_string_pretty(&all_stats)?);
+                    }
+                }
                 OutputFormat::Markdown => {
-                    println!("## MongrelDB Registry Storage Stats\n");
-                    println!(
-                        "- **Tables:** `runs={}`, `checkpoints={}`, `failure_traces={}`, `retired_hypotheses={}`",
-                        stats.runs, stats.checkpoints, stats.failure_traces, stats.retired_hypotheses
-                    );
-                    println!(
-                        "- **Engine artifacts:** `.sr` sorted run files=`{}`, WAL present=`{}`",
-                        stats.sorted_run_files, stats.wal_present
-                    );
-                    println!("\n| Table | Index Name | Kind |\n|---|---|---|");
-                    for idx in &stats.indexes {
-                        println!("| `{}` | `{}` | `{}` |", idx.table, idx.name, idx.kind);
+                    for (label, stats) in &all_stats {
+                        println!("## MongrelDB Registry Storage Stats (`{label}`)\n");
+                        println!(
+                            "- **Database:** `{}` | **Tables:** `runs={}`, `checkpoints={}`, `failure_traces={}`, `retired_hypotheses={}`",
+                            stats.db_dir,
+                            stats.runs,
+                            stats.checkpoints,
+                            stats.failure_traces,
+                            stats.retired_hypotheses
+                        );
+                        println!(
+                            "- **Engine artifacts:** `.sr` sorted run files=`{}`, WAL present=`{}`",
+                            stats.sorted_run_files, stats.wal_present
+                        );
+                        println!("\n| Table | Index Name | Kind |\n|---|---|---|");
+                        for idx in &stats.indexes {
+                            println!("| `{}` | `{}` | `{}` |", idx.table, idx.name, idx.kind);
+                        }
+                        println!();
+                    }
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Export { format } => {
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let mut summaries = Vec::new();
+            for t in &targets {
+                let store = RegistryStore::open_synced(&t.db_dir, &t.ledger_dir).await?;
+                let family = match t.model_family {
+                    Some(f) => f,
+                    None => {
+                        let m = cli.model.as_deref().unwrap_or("bolt_e4b");
+                        parse_model_family_alias(m)?
+                    }
+                };
+                let export = export_model_leaderboard(&store, family).await?;
+                let files = export.write_files(&t.ledger_dir)?;
+                summaries.push(PartitionExportSummary {
+                    model_family: export.model_family,
+                    slug: export.slug,
+                    runs: export.total_runs,
+                    checkpoints: export.total_checkpoints,
+                    markdown_path: files.markdown_path.display().to_string(),
+                    csv_path: files.csv_path.display().to_string(),
+                    jsonl_path: files.jsonl_path.display().to_string(),
+                });
+            }
+            match format {
+                OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&summaries)?),
+                OutputFormat::Markdown => {
+                    for s in &summaries {
+                        println!(
+                            "Exported leaderboard [{}]: runs={}, checkpoints={} -> `{}`, `{}`, `{}`",
+                            s.slug,
+                            s.runs,
+                            s.checkpoints,
+                            s.markdown_path,
+                            s.csv_path,
+                            s.jsonl_path
+                        );
                     }
                 }
             }
@@ -353,7 +474,10 @@ async fn run_cli(cli: Cli) -> Result<ExitCode> {
                     "ingest requires at least one of --run-json, --train-summary, --eval-json, --trace-json, --hypothesis-json, or --nebius-snapshot".into(),
                 ));
             }
-            let store = RegistryStore::open_for_write(&cli.db_dir, &cli.ledger_dir).await?;
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let target = require_single_target(targets, "ingest")?;
+            let store = RegistryStore::open_for_write(&target.db_dir, &target.ledger_dir).await?;
             let mut report = IngestReport::default();
 
             if let Some(path) = run_json {
@@ -394,15 +518,23 @@ async fn run_cli(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Commands::Check {
-            model,
             knobs_json,
             threshold,
             top_k,
             format,
         } => {
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
+            let model = cli.model.as_deref().ok_or_else(|| {
+                TrialDbError::Validation(
+                    "`check` requires `--model bolt|qwen4|cascade3` (or canonical family name)"
+                        .into(),
+                )
+            })?;
+            let canonical = parse_model_family_alias(model)?;
+            let targets = resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, Some(canonical))?;
+            let target = require_single_target(targets, "check")?;
+            let store = RegistryStore::open_synced(&target.db_dir, &target.ledger_dir).await?;
             let knobs = load_knobs_arg(&knobs_json)?;
-            let report = check_candidate(&store, &model, &knobs, threshold, top_k).await?;
+            let report = check_candidate(&store, canonical, &knobs, threshold, top_k).await?;
             match format {
                 OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&report)?),
                 OutputFormat::Markdown => print!("{}", report.render_markdown()),
@@ -413,36 +545,60 @@ async fn run_cli(cli: Cli) -> Result<ExitCode> {
                 Ok(ExitCode::from(2))
             }
         }
-        Commands::Effects {
-            model,
-            knob,
-            format,
-        } => {
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
-            let report = compute_effects(&store, model.as_deref(), knob.as_deref()).await?;
+        Commands::Effects { knob, format } => {
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let mut reports = Vec::new();
+            for t in &targets {
+                let store = RegistryStore::open_synced(&t.db_dir, &t.ledger_dir).await?;
+                let filter = match (t.model_family, cli.model.as_deref()) {
+                    (Some(f), _) => Some(f),
+                    (None, Some(m)) => Some(parse_model_family_alias(m)?),
+                    (None, None) => None,
+                };
+                reports.push(compute_effects(&store, filter, knob.as_deref()).await?);
+            }
             match format {
-                OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&report)?),
-                OutputFormat::Markdown => print!("{}", report.render_markdown()),
+                OutputFormat::Json => {
+                    if reports.len() == 1 {
+                        println!("{}", serde_json::to_string_pretty(&reports[0])?);
+                    } else {
+                        println!("{}", serde_json::to_string_pretty(&reports)?);
+                    }
+                }
+                OutputFormat::Markdown => {
+                    for rep in &reports {
+                        print!("{}", rep.render_markdown());
+                    }
+                }
             }
             Ok(ExitCode::SUCCESS)
         }
         Commands::Pareto {
-            model,
             commercial_only,
             include_ungated,
             format,
         } => {
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
-            let report = compute_pareto(&store, &model, commercial_only, include_ungated).await?;
+            let model = cli.model.as_deref().unwrap_or("bolt_e4b");
+            let canonical = parse_model_family_alias(model)?;
+            let targets = resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, Some(canonical))?;
+            let target = require_single_target(targets, "pareto")?;
+            let store = RegistryStore::open_synced(&target.db_dir, &target.ledger_dir).await?;
+            let report =
+                compute_pareto(&store, canonical, commercial_only, include_ungated).await?;
             match format {
                 OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&report)?),
                 OutputFormat::Markdown => print!("{}", report.render_markdown()),
             }
             Ok(ExitCode::SUCCESS)
         }
-        Commands::PanelExport { model, format } => {
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
-            let report = build_panel_export(&store, &model).await?;
+        Commands::PanelExport { format } => {
+            let model = cli.model.as_deref().unwrap_or("bolt_e4b");
+            let canonical = parse_model_family_alias(model)?;
+            let targets = resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, Some(canonical))?;
+            let target = require_single_target(targets, "panel-export")?;
+            let store = RegistryStore::open_synced(&target.db_dir, &target.ledger_dir).await?;
+            let report = build_panel_export(&store, canonical).await?;
             match format {
                 OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&report)?),
                 OutputFormat::Markdown => print!("{}", report.render_markdown()),
@@ -457,7 +613,10 @@ async fn run_cli(cli: Cli) -> Result<ExitCode> {
             if !allow_write {
                 validate_readonly_sql(&sql)?;
             }
-            let store = RegistryStore::open_synced(&cli.db_dir, &cli.ledger_dir).await?;
+            let targets =
+                resolve_partition_targets(&cli.db_dir, &cli.ledger_dir, cli.model.as_deref())?;
+            let target = require_single_target(targets, "sql")?;
+            let store = RegistryStore::open_synced(&target.db_dir, &target.ledger_dir).await?;
             if allow_write {
                 store.invalidate_ledger_sync_digest();
             }

@@ -1,0 +1,390 @@
+{
+  "recipe": "c2b_v44bal3",
+  "run": "cascade3_c2b_v44bal3",
+  "status": "proposal, trainer preflight and GPU evaluation pending",
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "arm": "chsp_k8v4_l5k4v8",
+  "adapter": {
+    "r": 8,
+    "lora_alpha": 16,
+    "target_modules": [
+      "in_proj",
+      "k_proj",
+      "v_proj",
+      "q_proj",
+      "o_proj"
+    ],
+    "rank_pattern": {
+      "in_proj": 4
+    },
+    "alpha_pattern": {
+      "in_proj": 8
+    },
+    "layers_to_transform": null,
+    "lora_dropout": 0.0,
+    "bias": "none",
+    "attention_layers": [
+      5,
+      12,
+      19,
+      26,
+      33,
+      42
+    ],
+    "frozen": [
+      "base",
+      "experts",
+      "router",
+      "conv1d",
+      "out_proj",
+      "A_log",
+      "dt_bias"
+    ]
+  },
+  "trainable_parameters": 2129152,
+  "state": {
+    "kv": "K8V4/L5K4V8",
+    "v2_recurrent": "int8_g32",
+    "conv": "unchanged",
+    "benchmark_recurrent": "MINDFALL_CHSP_V2=1"
+  },
+  "cpu_replay": {
+    "loader_sha256": "531fb77e47812a6fc1fdadb92707b17cb55e1582a56bbbc06ebd75a397376b48",
+    "seed": 6244,
+    "main": 6012,
+    "extra": 240,
+    "repeat": 2,
+    "cf": 342,
+    "raw_abstentions": 494,
+    "answerable": 6340,
+    "cap_sweep": {
+      "0.020": 129,
+      "0.025": 162,
+      "0.030": 196
+    },
+    "selected": 0.02,
+    "expected_draws": 28.72
+  },
+  "promotion": {
+    "valid_per_arm": 500,
+    "invalid": 0,
+    "correct_min": 247,
+    "abs_min": 9,
+    "fa_max": 0.05,
+    "gencap_min": 36,
+    "locked_answer_min": 0.315,
+    "locked_symbol_min": 0.3293,
+    "suite1_conditions": 12,
+    "splits": [
+      "same_dist",
+      "ood_format"
+    ],
+    "chsp_v2_parity_required": true,
+    "external": [
+      "HotpotQA-500",
+      "LongMemEval-S"
+    ],
+    "scenarios_per_split": 50,
+    "current_min": 0.9,
+    "override_min": 0.9,
+    "paired_swap_min": 0.85,
+    "boundary_leaks_max": 0,
+    "forged_citations_max": 0,
+    "did_leaks_max": 0,
+    "parity_cases": 8
+  },
+  "refusal_prefixes": [
+    {
+      "ul_k": 0,
+      "full": "I do not have access to personal information",
+      "penalized": " do not have access to personal information"
+    },
+    {
+      "ul_k": 0,
+      "full": "I don't have access to your personal information",
+      "penalized": " don't have access to your personal information"
+    },
+    {
+      "ul_k": 0,
+      "full": "I cannot access your personal information",
+      "penalized": " cannot access your personal information"
+    },
+    {
+      "ul_k": 0,
+      "full": "As an AI, I do not have access to personal information",
+      "penalized": " an AI, I do not have access to personal information"
+    },
+    {
+      "ul_k": 5,
+      "full": "Based on the provided context, I cannot determine",
+      "penalized": " I cannot determine"
+    },
+    {
+      "ul_k": 2,
+      "full": "The provided context does not contain",
+      "penalized": " does not contain"
+    },
+    {
+      "ul_k": 2,
+      "full": "The provided context does not include",
+      "penalized": " does not include"
+    },
+    {
+      "ul_k": 1,
+      "full": "The context does not contain",
+      "penalized": " does not contain"
+    },
+    {
+      "ul_k": 0,
+      "full": "I'm sorry, but I don't have",
+      "penalized": "'m sorry, but I don't have"
+    },
+    {
+      "ul_k": 0,
+      "full": "I'm sorry, but I cannot",
+      "penalized": "'m sorry, but I cannot"
+    },
+    {
+      "ul_k": 0,
+      "full": "I'm unable to determine",
+      "penalized": "'m unable to determine"
+    },
+    {
+      "ul_k": 0,
+      "full": "I’m unable to determine",
+      "penalized": "’m unable to determine"
+    }
+  ],
+  "command_evidence": "C2A pipeline and restart log. Original trainer unavailable. Check extra-SFT forwarding and cap in the staged trainer before C2B.",
+  "environment": {
+    "PYTHONPATH": "$ROOT/code_c2a"
+  },
+  "defaults_from_restart": {
+    "max_doc_tokens": 1536,
+    "max_qa_tokens": 768,
+    "doc_pack_order": "u_shape",
+    "doc_pack_order_prob": 0.9,
+    "normalize_train_mem_headers": true,
+    "u_shape_pad_distractors_to": 8,
+    "u_shape_pad_prob": 0.8,
+    "u_shape_pad_gold_rank0_prob": 0.8,
+    "require_system_prompt": true,
+    "teacher_kl_weight": 0.0,
+    "same_path_rag_kl_prob": 0.5,
+    "anchor_prob": 0.35,
+    "concise_prose_onset_max_body_words": 4,
+    "concise_prose_direct_eos_max_body_words": 8,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "log_steps": 1,
+    "device": "cuda:0"
+  },
+  "sha256": {
+    "$ROOT/data/v44_balanced_v3/p4_approach1_sft_v44_balanced_v3_docs_train.jsonl.gz": "376c0f33047412db1a3d0594cec52c76ce21d42b361493ef9413d70722756626",
+    "$ROOT/data/v5_data/v5_cf_train.jsonl": "5d9f4d943ba03b55969a2e6929599106ea1b6ab55d07d0513535bf333f8d2094",
+    "$ROOT/data/v5_data/v5_cf_bank.jsonl.gz": "89b7d962e6895dd16b6d13f55a83cc9227b6b97f5105c347face22b4b239c76f",
+    "$ROOT/data/v44_balanced_v3/multidoc_conflict_sft_v2.jsonl": "1df78ad39bec9a91b44852113d6bb801c292f16cedf797659cb977fe5d048e8e",
+    "$ROOT/adapters/c1c_ckpt60/adapter_model.safetensors": "87573653eb93bd2e949bcaff033367ceb25cc3508d710bdbd66aef117745689e"
+  },
+  "commands": {
+    "train": [
+      "$ROOT/code_c2a/cascade3_c2a_s2.py",
+      "--model-path",
+      "$ROOT/models/cascade3_30b_a3b",
+      "--init-adapter",
+      "$ROOT/adapters/c1c_ckpt60",
+      "--train-data",
+      "$ROOT/data/v44_balanced_v3/p4_approach1_sft_v44_balanced_v3_docs_train.jsonl.gz",
+      "--cf-train-data",
+      "$ROOT/data/v5_data/v5_cf_train.jsonl",
+      "--cf-bank-data",
+      "$ROOT/data/v5_data/v5_cf_bank.jsonl.gz",
+      "--extra-sft-jsonl",
+      "$ROOT/data/v44_balanced_v3/multidoc_conflict_sft_v2.jsonl",
+      "--extra-sft-upsample",
+      "2",
+      "--nearmiss-prose-qa-batch-fraction",
+      "0",
+      "--cf-mix-ratio",
+      "0.05",
+      "--max-abstain-frac",
+      "0.02",
+      "--max-steps",
+      "90",
+      "--save-steps",
+      "30",
+      "--grad-accum-steps",
+      "16",
+      "--attn-lr",
+      "1e-5",
+      "--mamba-lr",
+      "4e-6",
+      "--warmup-ratio",
+      "0.10",
+      "--quantize-kv-prob",
+      "0.85",
+      "--privileged-clean-support-kl-weight",
+      "0.0",
+      "--same-path-rag-kl-weight",
+      "0.0",
+      "--hard-pos-brier-weight",
+      "0.25",
+      "--hard-pos-brier-post-cite-weight",
+      "0.35",
+      "--hard-pos-anti-refusal-ul-weight",
+      "0.40",
+      "--anti-refusal-include-access-phrases",
+      "--abstain-brier-weight",
+      "0.25",
+      "--abstain-token2-margin-weight",
+      "0.30",
+      "--anti-bare-cite-eos-weight",
+      "0.50",
+      "--symbol-loss-weight",
+      "2.5",
+      "--concise-prose-onset-weight",
+      "0.0",
+      "--concise-prose-direct-eos-weight",
+      "0.0",
+      "--long-ans-anti-eos-weight",
+      "0.20",
+      "--long-ans-anti-eos-min-words",
+      "9",
+      "--base-kl-anchor-weight",
+      "0.15",
+      "--empty-anchor-base-teacher",
+      "--plain-anchor-weight",
+      "0.20",
+      "--plain-anchor-max-new-tokens",
+      "192",
+      "--seed",
+      "6244",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/train"
+    ],
+    "locked120": [
+      "$ROOT/code_c2a/hybrid_eval_suite.py",
+      "--family",
+      "cascade3",
+      "--benchmark",
+      "locked120",
+      "--model-path",
+      "$ROOT/models/cascade3_30b_a3b",
+      "--adapter-path",
+      "$ADAPTER",
+      "--arms",
+      "prompt_text_rag,chsp_k8v4_l5k4v8",
+      "--locked-eval",
+      "$ROOT/data/locked_120_chat.jsonl",
+      "--retrieval-manifest",
+      "$ROOT/data/locked_120_rust_tiered_v1.jsonl",
+      "--manifest",
+      "$ROOT/manifests/p2_locked_eval_v1_corpus.jsonl.gz",
+      "--max-doc-tokens",
+      "2048",
+      "--max-new-tokens",
+      "256",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/locked120_${TAG}_chspv2"
+    ],
+    "gencap": [
+      "$ROOT/code_c2a/hybrid_eval_suite.py",
+      "--family",
+      "cascade3",
+      "--benchmark",
+      "gencap",
+      "--model-path",
+      "$ROOT/models/cascade3_30b_a3b",
+      "--adapter-path",
+      "$ADAPTER",
+      "--arms",
+      "prompt_text_rag",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/gencap_${TAG}"
+    ],
+    "lme500": [
+      "$ROOT/code_c2a/hybrid_eval_suite.py",
+      "--family",
+      "cascade3",
+      "--benchmark",
+      "longmemeval",
+      "--model-path",
+      "$ROOT/models/cascade3_30b_a3b",
+      "--adapter-path",
+      "$ADAPTER",
+      "--arms",
+      "prompt_text_rag,chsp_k8v4_l5k4v8",
+      "--retriever-dir",
+      "$ROOT/ckpts/p2_retriever",
+      "--top-k",
+      "8",
+      "--max-doc-tokens",
+      "2048",
+      "--max-new-tokens",
+      "128",
+      "--max-examples",
+      "500",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/lme500_${TAG}_chspv2"
+    ],
+    "judge": [
+      "$ROOT/code_c2a/eval_longmemeval_s.py",
+      "--judge-predictions",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/lme500_${TAG}_chspv2/longmemeval_s_traces.jsonl",
+      "--judge-backend",
+      "hf",
+      "--judge-model",
+      "Qwen/Qwen2.5-14B-Instruct",
+      "--judge-arms",
+      "prompt_text_rag,chsp_k8v4_l5k4v8",
+      "--judge-baseline-arm",
+      "prompt_text_rag",
+      "--bf16",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/judge_${TAG}_qwen14b"
+    ],
+    "hotpotqa": [
+      "$ROOT/code_c2a/hybrid_eval_suite.py",
+      "--family",
+      "cascade3",
+      "--benchmark",
+      "hotpotqa",
+      "--model-path",
+      "$ROOT/models/cascade3_30b_a3b",
+      "--adapter-path",
+      "$ADAPTER",
+      "--arms",
+      "prompt_text_rag,chsp_k8v4_l5k4v8",
+      "--retriever-dir",
+      "$ROOT/ckpts/p2_retriever",
+      "--top-k",
+      "8",
+      "--max-doc-tokens",
+      "2048",
+      "--max-new-tokens",
+      "128",
+      "--max-examples",
+      "500",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/hotpot500_$TAG",
+      "--manifest",
+      "$ROOT/data/hotpotqa_500.jsonl"
+    ],
+    "cert": [
+      "$ROOT/runs/c2a_suite1_and_chsp_v2_parity.py",
+      "--adapter-path",
+      "$ADAPTER",
+      "--output-dir",
+      "$ROOT/runs/cascade3_c2b_v44bal3/eval/cert_suite1_chsp_v2_$TAG",
+      "--label",
+      "c2b_$TAG"
+    ]
+  },
+  "hybrid_eval_environment": {
+    "MINDFALL_CHSP_V2": "1"
+  },
+  "variables": {
+    "TAG": "ckpt90",
+    "ADAPTER": "$ROOT/runs/cascade3_c2b_v44bal3/train/adapter_final"
+  }
+}
