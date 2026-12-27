@@ -8,7 +8,7 @@ use crate::error::{Result, TrialDbError};
 use crate::models::{
     truncate_snippet, CheckpointRecord, FailureTraceRecord, RetiredHypothesisRecord, RunRecord,
 };
-use crate::store::RegistryStore;
+use crate::store::{RegistryStore, StagedBatch};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Wu25CompletenessPolicy {
@@ -24,11 +24,25 @@ pub enum Wu25CompletenessPolicy {
 
 const WU25_EXPECTED_TOTAL: i64 = 500;
 
+const WU25_TOTAL_COUNT_KEYS: &[&str] = &["n", "n_total", "n_questions", "total"];
+const WU25_VALID_COUNT_KEYS: &[&str] = &["n_valid", "n_valid_judgments", "valid_judgments"];
+const WU25_INVALID_COUNT_KEYS: &[&str] = &[
+    "judge_invalid_count",
+    "invalid_judgments",
+    "n_invalid",
+    "invalid",
+    "wu25_judge_invalid",
+];
+
 fn has_flat_wu25_keys(val: &JsonValue) -> bool {
     json_f64(val, &["wu25_overall", "overall_accuracy"]).is_some()
         || json_f64(val, &["wu25_non_abs", "non_abs_accuracy"]).is_some()
         || json_f64(val, &["wu25_abs", "abs_recall"]).is_some()
-        || json_f64(val, &["wu25_fa", "false_abstention_rate"]).is_some()
+        || json_f64(
+            val,
+            &["wu25_fa", "false_abstain_rate", "false_abstention_rate"],
+        )
+        .is_some()
         || json_f64(val, &["wu25_multi_session", "multi-session"]).is_some()
         || json_f64(val, &["wu25_ku", "knowledge-update"]).is_some()
         || json_f64(val, &["wu25_pref", "single-session-preference"]).is_some()
@@ -41,7 +55,7 @@ fn has_wu25_judge_arm_keys(val: &JsonValue) -> bool {
     if json_f64(val, &["overall", "judge_accuracy_overall"]).is_some()
         || json_f64(val, &["non_abs", "judge_accuracy_non_abs"]).is_some()
         || json_f64(val, &["abs_only", "judge_accuracy_abs_only"]).is_some()
-        || json_f64(val, &["fa", "false_abstention_rate"]).is_some()
+        || json_f64(val, &["fa", "false_abstention_rate", "false_abstain_rate"]).is_some()
     {
         return true;
     }
@@ -70,39 +84,78 @@ fn has_wu25_judge_arm_keys(val: &JsonValue) -> bool {
     false
 }
 
+fn checkpoint_has_any_wu25(ckpt: &CheckpointRecord) -> bool {
+    ckpt.wu25_overall.is_some()
+        || ckpt.wu25_non_abs.is_some()
+        || ckpt.wu25_abs.is_some()
+        || ckpt.wu25_fa.is_some()
+        || ckpt.wu25_multi_session.is_some()
+        || ckpt.wu25_ku.is_some()
+        || ckpt.wu25_pref.is_some()
+        || ckpt.wu25_ss_a.is_some()
+        || ckpt.wu25_ss_u.is_some()
+        || ckpt.wu25_temp.is_some()
+}
+
+fn parse_strict_i64_from_obj(
+    obj: &serde_json::Map<String, JsonValue>,
+    keys: &[&str],
+    group_name: &str,
+) -> Result<Option<i64>> {
+    let mut resolved: Option<(&str, i64)> = None;
+    for &k in keys {
+        if let Some(raw_v) = obj.get(k) {
+            let parsed = raw_v.as_i64().ok_or_else(|| {
+                TrialDbError::Validation(format!(
+                    "malformed non-integer Wu 2025 {group_name} count field '{k}': {raw_v}"
+                ))
+            })?;
+            if let Some((prev_k, prev_v)) = resolved {
+                if prev_v != parsed {
+                    return Err(TrialDbError::Validation(format!(
+                        "inconsistent Wu 2025 {group_name} count aliases: '{prev_k}'={prev_v} vs '{k}'={parsed}"
+                    )));
+                }
+            } else {
+                resolved = Some((k, parsed));
+            }
+        }
+    }
+    Ok(resolved.map(|(_, v)| v))
+}
+
+fn parse_strict_i64_group(
+    val: &JsonValue,
+    parent: Option<&JsonValue>,
+    keys: &[&str],
+    group_name: &str,
+) -> Result<Option<i64>> {
+    let local = match val.as_object() {
+        Some(obj) => parse_strict_i64_from_obj(obj, keys, group_name)?,
+        None => None,
+    };
+    let inherited = match parent.and_then(|p| p.as_object()) {
+        Some(pobj) => parse_strict_i64_from_obj(pobj, keys, group_name)?,
+        None => None,
+    };
+    match (local, inherited) {
+        (Some(a), Some(b)) if a != b => Err(TrialDbError::Validation(format!(
+            "inconsistent Wu 2025 {group_name} counts between arm ({a}) and parent ({b})"
+        ))),
+        (Some(a), _) => Ok(Some(a)),
+        (None, Some(b)) => Ok(Some(b)),
+        (None, None) => Ok(None),
+    }
+}
+
 fn validate_wu25_completeness(
     val: &JsonValue,
     parent: Option<&JsonValue>,
     policy: Wu25CompletenessPolicy,
 ) -> Result<()> {
-    let n = json_i64(val, &["n", "n_total", "n_questions", "total"])
-        .or_else(|| parent.and_then(|p| json_i64(p, &["n", "n_total", "n_questions", "total"])));
-    let n_valid =
-        json_i64(val, &["n_valid", "n_valid_judgments", "valid_judgments"]).or_else(|| {
-            parent.and_then(|p| json_i64(p, &["n_valid", "n_valid_judgments", "valid_judgments"]))
-        });
-    let inv = json_i64(
-        val,
-        &[
-            "judge_invalid_count",
-            "invalid_judgments",
-            "n_invalid",
-            "invalid",
-        ],
-    )
-    .or_else(|| {
-        parent.and_then(|p| {
-            json_i64(
-                p,
-                &[
-                    "judge_invalid_count",
-                    "invalid_judgments",
-                    "n_invalid",
-                    "invalid",
-                ],
-            )
-        })
-    });
+    let n = parse_strict_i64_group(val, parent, WU25_TOTAL_COUNT_KEYS, "total")?;
+    let n_valid = parse_strict_i64_group(val, parent, WU25_VALID_COUNT_KEYS, "valid")?;
+    let inv = parse_strict_i64_group(val, parent, WU25_INVALID_COUNT_KEYS, "invalid")?;
 
     match n {
         Some(WU25_EXPECTED_TOTAL) => {}
@@ -130,14 +183,14 @@ fn validate_wu25_completeness(
     };
 
     if let Some(v) = n_valid {
-        if v < min_valid || v > WU25_EXPECTED_TOTAL {
+        if !(min_valid..=WU25_EXPECTED_TOTAL).contains(&v) {
             return Err(TrialDbError::Validation(format!(
                 "refusing incomplete Wu 2025 / LongMemEval-S eval: n_valid_judgments={v} (expected {min_valid}..={WU25_EXPECTED_TOTAL})"
             )));
         }
     }
     if let Some(i) = inv {
-        if i < 0 || i > max_invalid {
+        if !(0..=max_invalid).contains(&i) {
             return Err(TrialDbError::Validation(format!(
                 "refusing Wu 2025 / LongMemEval-S eval with invalid judgments: judge_invalid_count={i} (max allowed {max_invalid})"
             )));
@@ -151,6 +204,176 @@ fn validate_wu25_completeness(
         }
     }
     Ok(())
+}
+
+fn validate_checkpoint_record_wu25(
+    ckpt: &CheckpointRecord,
+    policy: Wu25CompletenessPolicy,
+) -> Result<()> {
+    if !checkpoint_has_any_wu25(ckpt) {
+        return Ok(());
+    }
+    let tel_val: JsonValue = serde_json::from_str(&ckpt.telemetry_json).map_err(|e| {
+        TrialDbError::Validation(format!(
+            "checkpoint '{}' has malformed telemetry_json for Wu 2025 completeness validation: {e}",
+            ckpt.ckpt_id
+        ))
+    })?;
+    if !tel_val.is_object() {
+        return Err(TrialDbError::Validation(format!(
+            "checkpoint '{}' telemetry_json must be a JSON object with verified Wu 2025 counts",
+            ckpt.ckpt_id
+        )));
+    }
+    validate_wu25_completeness(&tel_val, None, policy).map_err(|e| {
+        TrialDbError::Validation(format!(
+            "checkpoint '{}' failed Wu 2025 completeness guard: {e}",
+            ckpt.ckpt_id
+        ))
+    })
+}
+
+fn validate_all_nested_wu25_arms(val: &JsonValue, policy: Wu25CompletenessPolicy) -> Result<()> {
+    for arms_container in [
+        val.get("arms"),
+        val.get("summary").and_then(|s| s.get("arms")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Some(arms_map) = arms_container.as_object() {
+            for (arm_name, arm_val) in arms_map {
+                if has_wu25_judge_arm_keys(arm_val) || has_flat_wu25_keys(arm_val) {
+                    validate_wu25_completeness(arm_val, Some(val), policy).map_err(|e| {
+                        TrialDbError::Validation(format!(
+                            "nested Wu 2025 arm '{arm_name}' failed completeness guard: {e}"
+                        ))
+                    })?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// In-memory staging overlay for two-phase atomic snapshot ingestion.
+/// All validations and merges happen purely in memory; `store.commit_batch` is
+/// called ONCE at the end only if 100% of the bundle validates cleanly.
+struct StagingOverlay {
+    runs: Vec<RunRecord>,
+    checkpoints: Vec<CheckpointRecord>,
+    batch: StagedBatch,
+}
+
+impl StagingOverlay {
+    async fn load(store: &RegistryStore) -> Result<Self> {
+        Ok(Self {
+            runs: store.load_runs_via_sql(None).await?,
+            checkpoints: store.load_checkpoints_via_sql().await?,
+            batch: StagedBatch::default(),
+        })
+    }
+
+    fn has_run(&self, run_id: &str) -> bool {
+        self.runs.iter().any(|r| r.run_id == run_id)
+    }
+
+    fn stage_run(&mut self, mut run: RunRecord) -> Result<RunRecord> {
+        run.validate()?;
+        run.ensure_config_hash();
+        run.validate()?;
+        if let Some(pos) = self.runs.iter().position(|r| r.run_id == run.run_id) {
+            self.runs[pos] = run.clone();
+        } else {
+            self.runs.push(run.clone());
+        }
+        if let Some(pos) = self.batch.runs.iter().position(|r| r.run_id == run.run_id) {
+            self.batch.runs[pos] = run.clone();
+        } else {
+            self.batch.runs.push(run.clone());
+        }
+        Ok(run)
+    }
+
+    fn load_or_new_checkpoint(
+        &self,
+        ckpt_id: &str,
+        run_id: &str,
+        step: i64,
+    ) -> Result<CheckpointRecord> {
+        if let Some(found) = self.checkpoints.iter().find(|c| c.ckpt_id == ckpt_id) {
+            if found.run_id != run_id || found.step != step {
+                return Err(TrialDbError::Validation(format!(
+                    "checkpoint '{ckpt_id}' belongs to (run_id='{}', step={}); refusing to overwrite with (run_id='{run_id}', step={step})",
+                    found.run_id, found.step
+                )));
+            }
+            return Ok(found.clone());
+        }
+        Ok(new_empty_checkpoint(ckpt_id, run_id, step))
+    }
+
+    fn stage_checkpoint(&mut self, ckpt: CheckpointRecord) -> Result<CheckpointRecord> {
+        ckpt.validate()?;
+        if let Some(existing) = self.checkpoints.iter().find(|c| c.ckpt_id == ckpt.ckpt_id) {
+            if existing.run_id != ckpt.run_id || existing.step != ckpt.step {
+                return Err(TrialDbError::Validation(format!(
+                    "checkpoint '{}' belongs to (run_id='{}', step={}); refusing to overwrite with (run_id='{}', step={})",
+                    ckpt.ckpt_id, existing.run_id, existing.step, ckpt.run_id, ckpt.step
+                )));
+            }
+        }
+        if let Some(pos) = self
+            .checkpoints
+            .iter()
+            .position(|c| c.ckpt_id == ckpt.ckpt_id)
+        {
+            self.checkpoints[pos] = ckpt.clone();
+        } else {
+            self.checkpoints.push(ckpt.clone());
+        }
+        if let Some(pos) = self
+            .batch
+            .checkpoints
+            .iter()
+            .position(|c| c.ckpt_id == ckpt.ckpt_id)
+        {
+            self.batch.checkpoints[pos] = ckpt.clone();
+        } else {
+            self.batch.checkpoints.push(ckpt.clone());
+        }
+        Ok(ckpt)
+    }
+
+    fn stage_trace(&mut self, tr: FailureTraceRecord) -> Result<()> {
+        tr.validate()?;
+        if let Some(pos) = self
+            .batch
+            .failure_traces
+            .iter()
+            .position(|t| t.trace_id == tr.trace_id)
+        {
+            self.batch.failure_traces[pos] = tr;
+        } else {
+            self.batch.failure_traces.push(tr);
+        }
+        Ok(())
+    }
+
+    fn stage_hypothesis(&mut self, hyp: RetiredHypothesisRecord) -> Result<()> {
+        hyp.validate()?;
+        if let Some(pos) = self
+            .batch
+            .retired_hypotheses
+            .iter()
+            .position(|h| h.hyp_id == hyp.hyp_id)
+        {
+            self.batch.retired_hypotheses[pos] = hyp;
+        } else {
+            self.batch.retired_hypotheses.push(hyp);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -244,6 +467,18 @@ pub async fn ingest_train_summary_value(
     run_id_override: Option<&str>,
     step_override: Option<i64>,
 ) -> Result<CheckpointRecord> {
+    let (ckpt_id, run_id, step) =
+        resolve_train_summary_identity(val, run_id_override, step_override)?;
+    let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
+    apply_train_summary_to_checkpoint(&mut ckpt, val)?;
+    store.upsert_checkpoint(ckpt)
+}
+
+fn resolve_train_summary_identity(
+    val: &JsonValue,
+    run_id_override: Option<&str>,
+    step_override: Option<i64>,
+) -> Result<(String, String, i64)> {
     let run_id = run_id_override
         .map(ToString::to_string)
         .or_else(|| json_str(val, &["run_id", "name"]))
@@ -271,9 +506,10 @@ pub async fn ingest_train_summary_value(
         })
         .unwrap_or(0);
     let ckpt_id = json_str(val, &["ckpt_id"]).unwrap_or_else(|| format!("{run_id}_ckpt{step}"));
+    Ok((ckpt_id, run_id, step))
+}
 
-    let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
-
+fn apply_train_summary_to_checkpoint(ckpt: &mut CheckpointRecord, val: &JsonValue) -> Result<()> {
     if let Some(v) = json_i64(
         val,
         &[
@@ -394,7 +630,7 @@ pub async fn ingest_train_summary_value(
     }
     ckpt.telemetry_json = serde_json::to_string(&merged_tel)?;
 
-    store.upsert_checkpoint(ckpt)
+    Ok(())
 }
 
 /// Ingest Mindfall evaluation JSON (supports gencap, Suite 1, locked_120,
@@ -416,6 +652,17 @@ pub async fn ingest_eval_value(
     run_id_override: Option<&str>,
     step_override: Option<i64>,
 ) -> Result<CheckpointRecord> {
+    let (ckpt_id, run_id, step) = resolve_eval_identity(val, run_id_override, step_override)?;
+    let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
+    apply_eval_value_to_checkpoint(&mut ckpt, val, Wu25CompletenessPolicy::Strict)?;
+    store.upsert_checkpoint(ckpt)
+}
+
+fn resolve_eval_identity(
+    val: &JsonValue,
+    run_id_override: Option<&str>,
+    step_override: Option<i64>,
+) -> Result<(String, String, i64)> {
     let run_id = run_id_override
         .map(ToString::to_string)
         .or_else(|| json_str(val, &["run_id"]))
@@ -428,14 +675,20 @@ pub async fn ingest_eval_value(
         .or_else(|| json_i64(val, &["step"]))
         .unwrap_or(0);
     let ckpt_id = json_str(val, &["ckpt_id"]).unwrap_or_else(|| format!("{run_id}_ckpt{step}"));
+    Ok((ckpt_id, run_id, step))
+}
 
-    let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
-
+fn apply_eval_value_to_checkpoint(
+    ckpt: &mut CheckpointRecord,
+    val: &JsonValue,
+    policy: Wu25CompletenessPolicy,
+) -> Result<()> {
     // Fail closed BEFORE mutating any checkpoint field if Wu 2025 / LongMemEval-S
     // scores are present without complete 500/500 valid judgments and 0 invalids.
     if has_flat_wu25_keys(val) {
-        validate_wu25_completeness(val, None, Wu25CompletenessPolicy::Strict)?;
+        validate_wu25_completeness(val, None, policy)?;
     }
+    validate_all_nested_wu25_arms(val, policy)?;
 
     let has_non_gencap_keys = val.get("unauthorized_leaks").is_some()
         || val.get("s1_leaks").is_some()
@@ -560,31 +813,34 @@ pub async fn ingest_eval_value(
         ckpt.hp500_words = Some(v);
     }
     if let Some(v) = json_f64(val, &["wu25_overall", "overall_accuracy"]) {
-        ckpt.wu25_overall = Some(v);
+        ckpt.wu25_overall = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_non_abs", "non_abs_accuracy"]) {
-        ckpt.wu25_non_abs = Some(v);
+        ckpt.wu25_non_abs = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_abs", "abs_recall"]) {
-        ckpt.wu25_abs = Some(v);
+        ckpt.wu25_abs = Some(normalize_pct_or_unit(v));
     }
-    if let Some(v) = json_f64(val, &["wu25_fa", "false_abstain_rate"]) {
-        ckpt.wu25_fa = Some(v);
+    if let Some(v) = json_f64(
+        val,
+        &["wu25_fa", "false_abstain_rate", "false_abstention_rate"],
+    ) {
+        ckpt.wu25_fa = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_multi_session", "multi-session"]) {
-        ckpt.wu25_multi_session = Some(v);
+        ckpt.wu25_multi_session = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_ku", "knowledge-update"]) {
-        ckpt.wu25_ku = Some(v);
+        ckpt.wu25_ku = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_pref", "single-session-preference"]) {
-        ckpt.wu25_pref = Some(v);
+        ckpt.wu25_pref = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_ss_a", "single-session-assistant"]) {
-        ckpt.wu25_ss_a = Some(v);
+        ckpt.wu25_ss_a = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_ss_u", "single-session-user"]) {
-        ckpt.wu25_ss_u = Some(v);
+        ckpt.wu25_ss_u = Some(normalize_pct_or_unit(v));
     }
     if let Some(v) = json_f64(val, &["wu25_temp", "temporal-reasoning"]) {
         ckpt.wu25_temp = Some(normalize_pct_or_unit(v));
@@ -670,10 +926,10 @@ pub async fn ingest_eval_value(
     if val.get("pass").and_then(|v| v.as_bool()).is_some()
         && val.get("mem_off_max_abs_diff").is_some()
     {
-        apply_suite1_json(&mut ckpt, val)?;
+        apply_suite1_json(ckpt, val)?;
     }
 
-    apply_wu25_judge_json_with_policy(&mut ckpt, val, Wu25CompletenessPolicy::Strict)?;
+    apply_wu25_judge_json_with_policy(ckpt, val, policy)?;
 
     if let Some(tel_val) = val.get("telemetry_json") {
         let parsed_tel: Option<JsonValue> = match tel_val {
@@ -694,7 +950,7 @@ pub async fn ingest_eval_value(
         }
     }
 
-    store.upsert_checkpoint(ckpt)
+    Ok(())
 }
 
 /// Ingest a single `FailureTraceRecord` or JSON array, enforcing snippet length `<= 240`.
@@ -741,6 +997,10 @@ pub async fn ingest_nebius_snapshot(store: &RegistryStore, path: &Path) -> Resul
 }
 
 /// Ingest a unified snapshot bundle with an explicit Wu 2025 completeness policy.
+/// Strictly two-phase atomic: validates and stages every run, checkpoint,
+/// train_summary, eval, failure trace, hypothesis, host entry, diagnostic arm,
+/// and flat record in memory first, then commits once via `store.commit_batch`
+/// so a later validation error NEVER leaves partial writes in `db/` or `ledger/`.
 pub async fn ingest_nebius_snapshot_with_policy(
     store: &RegistryStore,
     path: &Path,
@@ -749,31 +1009,39 @@ pub async fn ingest_nebius_snapshot_with_policy(
     let raw = fs::read_to_string(path)?;
     let bundle: NebiusSnapshotBundle = serde_json::from_str(&raw)?;
     let mut report = IngestReport::default();
+    let mut overlay = StagingOverlay::load(store).await?;
 
     for run in bundle.runs {
-        store.upsert_run(run)?;
+        overlay.stage_run(run)?;
         report.runs_upserted += 1;
     }
     for ckpt in bundle.checkpoints {
-        store.upsert_checkpoint(ckpt)?;
+        validate_checkpoint_record_wu25(&ckpt, wu25_policy)?;
+        overlay.stage_checkpoint(ckpt)?;
         report.checkpoints_upserted += 1;
     }
     for ts in &bundle.train_summaries {
-        ingest_train_summary_value(store, ts, None, None).await?;
+        let (ckpt_id, run_id, step) = resolve_train_summary_identity(ts, None, None)?;
+        let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, step)?;
+        apply_train_summary_to_checkpoint(&mut ckpt, ts)?;
+        overlay.stage_checkpoint(ckpt)?;
         report.checkpoints_upserted += 1;
     }
     for ev in &bundle.evals {
-        ingest_eval_value(store, ev, None, None).await?;
+        let (ckpt_id, run_id, step) = resolve_eval_identity(ev, None, None)?;
+        let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, step)?;
+        apply_eval_value_to_checkpoint(&mut ckpt, ev, wu25_policy)?;
+        overlay.stage_checkpoint(ckpt)?;
         report.checkpoints_upserted += 1;
     }
     for mut tr in bundle.failure_traces {
         tr.pred_snippet = truncate_snippet(&tr.pred_snippet);
         tr.gold = truncate_snippet(&tr.gold);
-        store.upsert_failure_trace(tr)?;
+        overlay.stage_trace(tr)?;
         report.failure_traces_upserted += 1;
     }
     for hyp in bundle.retired_hypotheses {
-        store.upsert_retired_hypothesis(hyp)?;
+        overlay.stage_hypothesis(hyp)?;
         report.retired_hypotheses_upserted += 1;
     }
 
@@ -788,8 +1056,6 @@ pub async fn ingest_nebius_snapshot_with_policy(
     let bundle_sha = bundle.git_sha.as_deref().or(bundle.commit.as_deref());
 
     if !bundle.hosts.is_empty() {
-        let mut existing_runs = store.load_runs_via_sql(None).await?;
-
         for (host, host_val) in &bundle.hosts {
             let Some(host_obj) = host_val.as_object() else {
                 continue;
@@ -806,8 +1072,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                     .cloned()
                     .unwrap_or_default();
                 ingest_nebius_host_run_entry(
-                    store,
-                    &mut existing_runs,
+                    &mut overlay,
                     &mut report,
                     host,
                     run_dir,
@@ -818,8 +1083,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                     bundle.dataset_sha256.as_deref(),
                     bundle.license_tier.as_deref(),
                     wu25_policy,
-                )
-                .await?;
+                )?;
             } else {
                 // `nebius_b10_snapshot_v1`: each host maps `<run_key> -> { license_tier, commit, train_summary, gencap_ckpt*, ... }`.
                 for (run_key, run_val) in host_obj {
@@ -828,6 +1092,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                     };
                     // Multi-arm Qwen4 Step Q1 Wu 2025 Judge summary (`q1_judge_qwen14b`).
                     if let Some(q1_judge) = run_obj.get("q1_judge_qwen14b") {
+                        validate_all_nested_wu25_arms(q1_judge, wu25_policy)?;
                         if let Some(arms) = q1_judge.get("arms").and_then(|v| v.as_object()) {
                             for (arm_name, target_run, target_ckpt) in [
                                 (
@@ -842,21 +1107,19 @@ pub async fn ingest_nebius_snapshot_with_policy(
                                 ),
                             ] {
                                 if let Some(arm_val) = arms.get(arm_name) {
-                                    if existing_runs.iter().any(|r| r.run_id == target_run) {
-                                        let mut ckpt = load_or_new_checkpoint(
-                                            store,
+                                    if overlay.has_run(target_run) {
+                                        let mut ckpt = overlay.load_or_new_checkpoint(
                                             target_ckpt,
                                             target_run,
                                             60,
-                                        )
-                                        .await?;
+                                        )?;
                                         if apply_wu25_judge_arm_with_policy(
                                             &mut ckpt,
                                             arm_val,
                                             Some(q1_judge),
                                             wu25_policy,
                                         )? {
-                                            store.upsert_checkpoint(ckpt)?;
+                                            overlay.stage_checkpoint(ckpt)?;
                                             report.checkpoints_upserted += 1;
                                         }
                                     }
@@ -888,8 +1151,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                         .and_then(|v| v.as_str())
                         .or(bundle_sha);
                     ingest_nebius_host_run_entry(
-                        store,
-                        &mut existing_runs,
+                        &mut overlay,
                         &mut report,
                         host,
                         run_key,
@@ -900,8 +1162,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                         bundle.dataset_sha256.as_deref(),
                         bundle.license_tier.as_deref(),
                         wu25_policy,
-                    )
-                    .await?;
+                    )?;
                 }
             }
         }
@@ -913,23 +1174,17 @@ pub async fn ingest_nebius_snapshot_with_policy(
         .as_ref()
     {
         if let Some(arms) = s4a.get("arms").and_then(|v| v.as_object()) {
-            let mut existing_runs = store.load_runs_via_sql(None).await?;
             let oracle_acc = s4a
                 .get("oracle_union_4L_arms")
                 .and_then(|o| json_f64(o, &["accuracy"]));
             for (arm_key, arm_val) in arms {
                 if arm_key == "b5_l23q8_restq4" {
-                    if existing_runs
-                        .iter()
-                        .any(|r| r.run_id == "bolt_b6_vm6_parent")
-                    {
-                        let mut ckpt = load_or_new_checkpoint(
-                            store,
+                    if overlay.has_run("bolt_b6_vm6_parent") {
+                        let mut ckpt = overlay.load_or_new_checkpoint(
                             "bolt_b6_vm6_ckpt30",
                             "bolt_b6_vm6_parent",
                             30,
-                        )
-                        .await?;
+                        )?;
                         if let Some(m) = arm_val.get("metrics") {
                             apply_wu25_judge_arm_with_policy(
                                 &mut ckpt,
@@ -948,7 +1203,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                             );
                             ckpt.telemetry_json = serde_json::to_string(&tel)?;
                         }
-                        store.upsert_checkpoint(ckpt)?;
+                        overlay.stage_checkpoint(ckpt)?;
                         report.checkpoints_upserted += 1;
                     }
                     continue;
@@ -965,7 +1220,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 } else {
                     "research_only_squad2"
                 };
-                if !existing_runs.iter().any(|r| r.run_id == run_id) {
+                if !overlay.has_run(&run_id) {
                     let run = RunRecord {
                         run_id: run_id.clone(),
                         created_at: bundle_ts.unwrap_or("2026-12-27T08:00:00Z").to_string(),
@@ -1003,15 +1258,14 @@ pub async fn ingest_nebius_snapshot_with_policy(
                         status: "completed".to_string(),
                         notes: format!("Step 4A zero-training diagnostic on b5 ckpt30: {desc}"),
                     };
-                    let stored = store.upsert_run(run)?;
-                    existing_runs.push(stored);
+                    overlay.stage_run(run)?;
                     report.runs_upserted += 1;
                 }
                 if let Some(m) = arm_val.get("metrics") {
                     let ckpt_id = format!("{run_id}_eval30");
-                    let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, 30).await?;
+                    let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, 30)?;
                     if apply_wu25_judge_arm_with_policy(&mut ckpt, m, Some(arm_val), wu25_policy)? {
-                        store.upsert_checkpoint(ckpt)?;
+                        overlay.stage_checkpoint(ckpt)?;
                         report.checkpoints_upserted += 1;
                     }
                 }
@@ -1022,13 +1276,11 @@ pub async fn ingest_nebius_snapshot_with_policy(
     // Ingest Cascade 3 C1C ckpt30 final section if present.
     if let Some(c3) = bundle.cascade3_c1c_clean_ckpt30.as_ref() {
         if let Some(res) = c3.get("results") {
-            let mut ckpt = load_or_new_checkpoint(
-                store,
+            let mut ckpt = overlay.load_or_new_checkpoint(
                 "cascade3_c1c_clean_vjp_b10_ckpt30",
                 "cascade3_c1c_clean_vjp_b10",
                 30,
-            )
-            .await?;
+            )?;
             let mut touched = false;
             if let Some(gc) = res.get("gencap") {
                 if let Some(p) = json_i64(gc, &["passed"]) {
@@ -1072,6 +1324,18 @@ pub async fn ingest_nebius_snapshot_with_policy(
                     touched = true;
                 }
             }
+            if let Some(wu_section) = res.get("wu2025").and_then(|v| v.as_object()) {
+                for (arm_name, arm_val) in wu_section {
+                    if has_wu25_judge_arm_keys(arm_val) || has_flat_wu25_keys(arm_val) {
+                        validate_wu25_completeness(arm_val, res.get("wu2025"), wu25_policy)
+                            .map_err(|e| {
+                                TrialDbError::Validation(format!(
+                                    "cascade3_c1c_clean_ckpt30 wu2025 arm '{arm_name}': {e}"
+                                ))
+                            })?;
+                    }
+                }
+            }
             if let Some(wu) = res.get("wu2025").and_then(|v| v.get("chsp_k8v4_l5k4v8")) {
                 if apply_wu25_judge_arm_with_policy(&mut ckpt, wu, res.get("wu2025"), wu25_policy)?
                 {
@@ -1079,7 +1343,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 }
             }
             if touched {
-                store.upsert_checkpoint(ckpt)?;
+                overlay.stage_checkpoint(ckpt)?;
                 report.checkpoints_upserted += 1;
             }
         }
@@ -1088,13 +1352,11 @@ pub async fn ingest_nebius_snapshot_with_policy(
     // Ingest Qwen4 Q1B ckpt50 final L120 section if present.
     if let Some(q1b) = bundle.qwen4_q1b_clean_ckpt50.as_ref() {
         if let Some(res) = q1b.get("results") {
-            let mut ckpt = load_or_new_checkpoint(
-                store,
+            let mut ckpt = overlay.load_or_new_checkpoint(
                 "qwen4_q1b_clean_b10_ckpt50",
                 "qwen4_q1b_clean_b10",
                 50,
-            )
-            .await?;
+            )?;
             let mut touched = false;
             if let Some(gc) = res.get("gencap") {
                 if let Some(p) = json_i64(gc, &["passed"]) {
@@ -1121,7 +1383,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 }
             }
             if touched {
-                store.upsert_checkpoint(ckpt)?;
+                overlay.stage_checkpoint(ckpt)?;
                 report.checkpoints_upserted += 1;
             }
         }
@@ -1129,7 +1391,6 @@ pub async fn ingest_nebius_snapshot_with_policy(
 
     // Ingest flat Step 2+ evaluation records (`mindfall.nebius_step2_ckpt10_snapshot.v1`).
     if !bundle.records.is_empty() {
-        let mut existing_runs = store.load_runs_via_sql(None).await?;
         for (idx, rec) in bundle.records.iter().enumerate() {
             let Some(raw_run_id) = json_str(rec, &["run_id"]) else {
                 continue;
@@ -1190,7 +1451,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 _ => (None, None),
             };
             let train = rec.get("train");
-            if !existing_runs.iter().any(|r| r.run_id == run_id) {
+            if !overlay.has_run(&run_id) {
                 let arm_code = json_str(rec, &["arm_code"]).unwrap_or_default();
                 let variant = json_str(rec, &["variant"]).unwrap_or_default();
                 let host =
@@ -1282,13 +1543,12 @@ pub async fn ingest_nebius_snapshot_with_policy(
                     status: "completed".to_string(),
                     notes: format!("Step 2 pure-weights {arm_code} ({variant}) from {init_anchor}"),
                 };
-                let stored = store.upsert_run(run)?;
-                existing_runs.push(stored);
+                overlay.stage_run(run)?;
                 report.runs_upserted += 1;
             }
 
             let ckpt_id = format!("{run_id}_ckpt{step}");
-            let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
+            let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, step)?;
             let mut touched = false;
             let mut tel: serde_json::Map<String, JsonValue> =
                 serde_json::from_str(&ckpt.telemetry_json).unwrap_or_default();
@@ -1422,11 +1682,20 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 }
             }
             if let Some(rag) = rec.get("wu2025_lme500_own_text_rag") {
+                if has_wu25_judge_arm_keys(rag) || has_flat_wu25_keys(rag) {
+                    validate_wu25_completeness(rag, Some(rec), wu25_policy).map_err(|e| {
+                        TrialDbError::Validation(format!(
+                            "own-RAG Wu 2025 arm 'wu2025_lme500_own_text_rag' failed completeness guard: {e}"
+                        ))
+                    })?;
+                }
                 if let Some(v) = json_f64(rag, &["overall", "judge_accuracy_overall"]) {
                     tel.insert("own_rag_wu25_overall".into(), serde_json::json!(v));
                     touched = true;
                 }
-                if let Some(v) = json_f64(rag, &["fa", "false_abstention_rate"]) {
+                if let Some(v) =
+                    json_f64(rag, &["fa", "false_abstention_rate", "false_abstain_rate"])
+                {
                     tel.insert("own_rag_wu25_fa".into(), serde_json::json!(v));
                     touched = true;
                 }
@@ -1441,13 +1710,23 @@ pub async fn ingest_nebius_snapshot_with_policy(
             }
             ckpt.telemetry_json = serde_json::to_string(&tel)?;
             if let Some(wu) = rec.get("wu2025_lme500") {
+                validate_all_nested_wu25_arms(wu, wu25_policy)?;
                 if let Some(rag) = wu.get("arms").and_then(|a| a.get("prompt_text_rag")) {
+                    if has_wu25_judge_arm_keys(rag) || has_flat_wu25_keys(rag) {
+                        validate_wu25_completeness(rag, Some(wu), wu25_policy).map_err(|e| {
+                            TrialDbError::Validation(format!(
+                                "own-RAG Wu 2025 arm 'prompt_text_rag' failed completeness guard: {e}"
+                            ))
+                        })?;
+                    }
                     let mut tel2: serde_json::Map<String, JsonValue> =
                         serde_json::from_str(&ckpt.telemetry_json).unwrap_or_default();
                     if let Some(v) = json_f64(rag, &["overall", "judge_accuracy_overall"]) {
                         tel2.insert("own_rag_wu25_overall".into(), serde_json::json!(v));
                     }
-                    if let Some(v) = json_f64(rag, &["fa", "false_abstention_rate"]) {
+                    if let Some(v) =
+                        json_f64(rag, &["fa", "false_abstention_rate", "false_abstain_rate"])
+                    {
                         tel2.insert("own_rag_wu25_fa".into(), serde_json::json!(v));
                     }
                     ckpt.telemetry_json = serde_json::to_string(&tel2)?;
@@ -1457,12 +1736,14 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 }
             }
             if touched {
-                store.upsert_checkpoint(ckpt)?;
+                overlay.stage_checkpoint(ckpt)?;
                 report.checkpoints_upserted += 1;
             }
         }
     }
 
+    // Phase 2: All items in the bundle validated cleanly — commit atomically!
+    store.commit_batch(overlay.batch)?;
     Ok(report)
 }
 
@@ -1501,9 +1782,8 @@ fn bump_iso_seconds(ts: &str, add_secs: u32) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn ingest_nebius_host_run_entry(
-    store: &RegistryStore,
-    existing_runs: &mut Vec<RunRecord>,
+fn ingest_nebius_host_run_entry(
+    overlay: &mut StagingOverlay,
     report: &mut IngestReport,
     host: &str,
     run_dir: &str,
@@ -1532,7 +1812,7 @@ async fn ingest_nebius_host_run_entry(
         .unwrap_or_default();
 
     // Create run record if not already present in the registry.
-    if !existing_runs.iter().any(|r| r.run_id == run_id) {
+    if !overlay.has_run(&run_id) {
         if let Some(ts) = ts_val {
             let host_tier = host_obj
                 .get("license_tier")
@@ -1548,8 +1828,7 @@ async fn ingest_nebius_host_run_entry(
                 dataset_sha256,
                 host_tier,
             )?;
-            let stored = store.upsert_run(run)?;
-            existing_runs.push(stored);
+            overlay.stage_run(run)?;
             report.runs_upserted += 1;
         }
     }
@@ -1579,17 +1858,15 @@ async fn ingest_nebius_host_run_entry(
             })
             .unwrap_or(0);
         let ckpt_id = canonical_ckpt_id(&run_id, ts_step);
-        let mut ts_with_id = ts.clone();
-        if let Some(obj) = ts_with_id.as_object_mut() {
-            obj.insert("ckpt_id".into(), JsonValue::String(ckpt_id));
-        }
-        ingest_train_summary_value(store, &ts_with_id, Some(&run_id), Some(ts_step)).await?;
+        let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, ts_step)?;
+        apply_train_summary_to_checkpoint(&mut ckpt, ts)?;
+        overlay.stage_checkpoint(ckpt)?;
         report.checkpoints_upserted += 1;
     }
 
     for step in eval_steps {
         let ckpt_id = canonical_ckpt_id(&run_id, step);
-        let mut ckpt = load_or_new_checkpoint(store, &ckpt_id, &run_id, step).await?;
+        let mut ckpt = overlay.load_or_new_checkpoint(&ckpt_id, &run_id, step)?;
         let mut touched = false;
 
         if let Some(gc_raw) = evals_map
@@ -1794,7 +2071,7 @@ async fn ingest_nebius_host_run_entry(
         }
 
         if touched {
-            store.upsert_checkpoint(ckpt)?;
+            overlay.stage_checkpoint(ckpt)?;
             report.checkpoints_upserted += 1;
         }
     }
@@ -1941,10 +2218,19 @@ fn apply_wu25_judge_json_with_policy(
     val: &JsonValue,
     policy: Wu25CompletenessPolicy,
 ) -> Result<bool> {
-    if apply_wu25_judge_arm_with_policy(ckpt, val, None, policy)? {
+    // Always validate ALL nested Wu 2025 arms BEFORE checking root-level keys so
+    // valid root fields can NEVER short-circuit validation of an invalid nested arm.
+    validate_all_nested_wu25_arms(val, policy)?;
+
+    let root_touched = apply_wu25_judge_arm_with_policy(ckpt, val, None, policy)?;
+    if root_touched {
         return Ok(true);
     }
-    if let Some(arm) = extract_primary_kv_arm(val) {
+    let arms_holder = val
+        .get("summary")
+        .filter(|s| s.get("arms").is_some())
+        .unwrap_or(val);
+    if let Some(arm) = extract_primary_kv_arm(arms_holder) {
         return apply_wu25_judge_arm_with_policy(ckpt, arm, Some(val), policy);
     }
     Ok(false)
@@ -1975,7 +2261,7 @@ fn apply_wu25_judge_arm_with_policy(
         ckpt.wu25_abs = Some(normalize_pct_or_unit(v));
         touched = true;
     }
-    if let Some(v) = json_f64(val, &["fa", "false_abstention_rate"]) {
+    if let Some(v) = json_f64(val, &["fa", "false_abstention_rate", "false_abstain_rate"]) {
         ckpt.wu25_fa = Some(normalize_pct_or_unit(v));
         touched = true;
     }
@@ -2145,23 +2431,8 @@ fn build_run_from_nebius_host(
     })
 }
 
-async fn load_or_new_checkpoint(
-    store: &RegistryStore,
-    ckpt_id: &str,
-    run_id: &str,
-    step: i64,
-) -> Result<CheckpointRecord> {
-    let existing = store.load_checkpoints_via_sql().await?;
-    if let Some(found) = existing.into_iter().find(|c| c.ckpt_id == ckpt_id) {
-        if found.run_id != run_id || found.step != step {
-            return Err(TrialDbError::Validation(format!(
-                "checkpoint '{ckpt_id}' belongs to (run_id='{}', step={}); refusing to overwrite with (run_id='{run_id}', step={step})",
-                found.run_id, found.step
-            )));
-        }
-        return Ok(found);
-    }
-    Ok(CheckpointRecord {
+fn new_empty_checkpoint(ckpt_id: &str, run_id: &str, step: i64) -> CheckpointRecord {
+    CheckpointRecord {
         ckpt_id: ckpt_id.to_string(),
         run_id: run_id.to_string(),
         step,
@@ -2198,7 +2469,26 @@ async fn load_or_new_checkpoint(
         gkl: None,
         pkl: None,
         telemetry_json: "{}".to_string(),
-    })
+    }
+}
+
+async fn load_or_new_checkpoint(
+    store: &RegistryStore,
+    ckpt_id: &str,
+    run_id: &str,
+    step: i64,
+) -> Result<CheckpointRecord> {
+    let existing = store.load_checkpoints_via_sql().await?;
+    if let Some(found) = existing.into_iter().find(|c| c.ckpt_id == ckpt_id) {
+        if found.run_id != run_id || found.step != step {
+            return Err(TrialDbError::Validation(format!(
+                "checkpoint '{ckpt_id}' belongs to (run_id='{}', step={}); refusing to overwrite with (run_id='{run_id}', step={step})",
+                found.run_id, found.step
+            )));
+        }
+        return Ok(found);
+    }
+    Ok(new_empty_checkpoint(ckpt_id, run_id, step))
 }
 
 fn is_sensitive_telemetry_key(lower: &str) -> bool {

@@ -2699,3 +2699,331 @@ async fn wu25_incomplete_eval_fails_closed() {
     assert!((ok_ck.wu25_multi_session.unwrap() - 0.218).abs() < 1e-6);
     assert!((ok_ck.wu25_temp.unwrap() - 0.2632).abs() < 1e-6);
 }
+
+#[tokio::test]
+async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
+    let dir = tempdir().unwrap();
+    let db_dir = dir.path().join("wu25_bypass_db");
+    let ledger_dir = dir.path().join("wu25_bypass_ledger");
+    let store = RegistryStore::open_or_create(&db_dir, &ledger_dir)
+        .await
+        .unwrap();
+
+    let run_path = dir.path().join("base_run.json");
+    std::fs::write(
+        &run_path,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "created_at": "2026-12-27T13:05:00Z",
+            "model_family": "bolt_e4b",
+            "git_sha": "5f49feb4",
+            "gpu_host": "h100-test",
+            "stage": "stage1",
+            "parent_run_id": null,
+            "license_tier": "commercial_clean",
+            "dataset_mix": "wu25_bypass_mix",
+            "cli_flags_json": "{}",
+            "status": "completed",
+            "notes": "Wu 2025 6-bypass regression test run"
+        }"#,
+    )
+    .unwrap();
+    ingest_runs_json(&store, &run_path).unwrap();
+
+    // 1. snapshot_checkpoints_wu25_without_counts_rejected
+    let ckpt_snap = dir.path().join("ckpt_no_counts.json");
+    std::fs::write(
+        &ckpt_snap,
+        r#"{
+            "checkpoints": [
+                {
+                    "ckpt_id": "bolt_wu25_bypass_test_ckpt5",
+                    "run_id": "bolt_wu25_bypass_test",
+                    "step": 5,
+                    "wu25_overall": 0.72,
+                    "telemetry_json": "{}"
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &ckpt_snap).await.is_err(),
+        "bundle.checkpoints[] with wu25_overall and no verified counts MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 2. flat_false_abstain_rate_without_counts_rejected
+    let flat_fa = dir.path().join("flat_false_abstain_rate.json");
+    std::fs::write(
+        &flat_fa,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "step": 6,
+            "false_abstain_rate": 0.25
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(&store, &flat_fa, None, None)
+            .await
+            .is_err(),
+        "flat false_abstain_rate without verified 500/500 counts MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 3. malformed_string_invalid_count_rejected (plus conflicting alias n=500 vs total=50)
+    let malformed_str = dir.path().join("malformed_str_inv.json");
+    std::fs::write(
+        &malformed_str,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "step": 7,
+            "wu25_overall": 0.72,
+            "n": 500,
+            "n_valid": 500,
+            "judge_invalid_count": "5"
+        }"#,
+    )
+    .unwrap();
+    let err_str = ingest_eval_json(&store, &malformed_str, None, None)
+        .await
+        .expect_err("malformed string judge_invalid_count='5' MUST be hard-rejected");
+    assert!(
+        err_str.to_string().contains("non-integer")
+            || err_str.to_string().contains("judge_invalid_count"),
+        "unexpected error: {err_str}"
+    );
+    let alias_conflict = dir.path().join("alias_conflict.json");
+    std::fs::write(
+        &alias_conflict,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "step": 7,
+            "wu25_overall": 0.72,
+            "n": 500,
+            "total": 50,
+            "n_valid": 500,
+            "judge_invalid_count": 0
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(&store, &alias_conflict, None, None)
+            .await
+            .is_err(),
+        "conflicting aliases n=500 vs total=50 MUST be hard-rejected"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 4. own_rag_prompt_text_rag_partial_arm_rejected
+    let own_rag_partial = dir.path().join("own_rag_partial.json");
+    std::fs::write(
+        &own_rag_partial,
+        r#"{
+            "records": [
+                {
+                    "run_id": "bolt_wu25_bypass_test",
+                    "step": 8,
+                    "commercial_clean": true,
+                    "wu2025_lme500_own_text_rag": {
+                        "n": 50,
+                        "n_valid_judgments": 50,
+                        "judge_invalid_count": 0,
+                        "overall": 0.72
+                    },
+                    "wu2025_lme500": {
+                        "n": 500,
+                        "n_valid_judgments": 500,
+                        "judge_invalid_count": 0,
+                        "overall": 0.41
+                    }
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &own_rag_partial)
+            .await
+            .is_err(),
+        "partial n=50 own-RAG arm in wu2025_lme500_own_text_rag MUST fail closed"
+    );
+    let nested_rag_partial = dir.path().join("nested_rag_partial.json");
+    std::fs::write(
+        &nested_rag_partial,
+        r#"{
+            "records": [
+                {
+                    "run_id": "bolt_wu25_bypass_test",
+                    "step": 8,
+                    "commercial_clean": true,
+                    "wu2025_lme500": {
+                        "arms": {
+                            "prompt_text_rag": {
+                                "n": 50,
+                                "n_valid_judgments": 50,
+                                "judge_invalid_count": 0,
+                                "judge_accuracy_overall": 0.72
+                            },
+                            "mongrel_kv_l23q8_restq4": {
+                                "n": 500,
+                                "n_valid_judgments": 500,
+                                "judge_invalid_count": 0,
+                                "judge_accuracy_overall": 0.41
+                            }
+                        }
+                    }
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &nested_rag_partial)
+            .await
+            .is_err(),
+        "partial n=50 prompt_text_rag nested arm MUST fail closed"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 5. snapshot_bundle_atomic_no_partial_writes_on_later_invalid_eval
+    let atomic_fail = dir.path().join("atomic_fail_bundle.json");
+    std::fs::write(
+        &atomic_fail,
+        r#"{
+            "runs": [
+                {
+                    "run_id": "bolt_atomic_staged_should_rollback",
+                    "created_at": "2026-12-27T13:06:00Z",
+                    "model_family": "bolt_e4b",
+                    "git_sha": "5f49feb4",
+                    "gpu_host": "h100-test",
+                    "stage": "stage1",
+                    "parent_run_id": null,
+                    "license_tier": "commercial_clean",
+                    "dataset_mix": "atomic_test_mix",
+                    "cli_flags_json": "{}",
+                    "status": "completed",
+                    "notes": "Should NOT be committed when later eval fails"
+                }
+            ],
+            "checkpoints": [
+                {
+                    "ckpt_id": "bolt_atomic_staged_should_rollback_ckpt10",
+                    "run_id": "bolt_atomic_staged_should_rollback",
+                    "step": 10,
+                    "l120_sym": 0.35,
+                    "telemetry_json": "{}"
+                }
+            ],
+            "evals": [
+                {
+                    "run_id": "bolt_atomic_staged_should_rollback",
+                    "step": 20,
+                    "n": 50,
+                    "n_valid_judgments": 50,
+                    "judge_invalid_count": 0,
+                    "overall_accuracy": 0.72
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_nebius_snapshot(&store, &atomic_fail).await.is_err(),
+        "snapshot bundle with later n=50 invalid eval MUST return Err"
+    );
+    let runs_after = store.load_runs_via_sql(None).await.unwrap();
+    assert!(
+        !runs_after
+            .iter()
+            .any(|r| r.run_id == "bolt_atomic_staged_should_rollback"),
+        "atomic snapshot rollback: earlier valid run MUST NOT be written on later failure"
+    );
+    let ckpts_after = store.load_checkpoints_via_sql().await.unwrap();
+    assert!(
+        ckpts_after.is_empty(),
+        "atomic snapshot rollback: earlier valid checkpoint MUST NOT be written on later failure"
+    );
+
+    // 6. root_plus_nested_invalid_arm_rejected
+    let root_plus_nested = dir.path().join("root_plus_nested_bad_arm.json");
+    std::fs::write(
+        &root_plus_nested,
+        r#"{
+            "n": 500,
+            "n_valid_judgments": 500,
+            "judge_invalid_count": 0,
+            "overall": 0.42,
+            "arms": {
+                "mongrel_kv_l23q8_restq4": {
+                    "n": 500,
+                    "n_valid_judgments": 500,
+                    "judge_invalid_count": 0,
+                    "judge_accuracy_overall": 0.42
+                },
+                "prompt_text_rag": {
+                    "n": 50,
+                    "n_valid_judgments": 50,
+                    "judge_invalid_count": 0,
+                    "judge_accuracy_overall": 0.72
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(
+            &store,
+            &root_plus_nested,
+            Some("bolt_wu25_bypass_test"),
+            Some(9)
+        )
+        .await
+        .is_err(),
+        "valid root-level Wu 25 fields MUST NOT short-circuit validation of invalid nested arms"
+    );
+    assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
+
+    // 7. Broadened HYP-031 guard covers qwen4_q1b_clean_b10 (not only qwen4_step_q1*)
+    let seed_db = dir.path().join("seed_hyp31_db");
+    let (seed_store, _) = RegistryStore::rebuild(&seed_db, repo_ledger_dir())
+        .await
+        .unwrap();
+    let q1b_unfiltered = KnobsSpec::parse_json(
+        r#"{
+            "stage": "stage1",
+            "parent_run_id": "qwen4_q1b_clean_b10",
+            "license_tier": "commercial_clean",
+            "priv_kl": 0.35,
+            "dataset_mix": "qwen4_q1d_unfiltered_test"
+        }"#,
+    )
+    .unwrap();
+    let rep_q1b = check_candidate(&seed_store, "qwen4_35b", &q1b_unfiltered, 0.25, 3)
+        .await
+        .unwrap();
+    assert!(!rep_q1b.passed);
+    assert!(
+        rep_q1b
+            .retired_violations
+            .iter()
+            .any(|v| v.hyp_id == "HYP-031"),
+        "HYP-031 MUST trigger on qwen4_q1b_clean_b10 child with priv_kl=0.35 and no refusal filter"
+    );
+    let mut q1b_filtered = q1b_unfiltered.clone();
+    q1b_filtered
+        .extra_flags
+        .insert("priv_kl_refusal_filtered".into(), serde_json::json!(true));
+    let rep_q1b_ok = check_candidate(&seed_store, "qwen4_35b", &q1b_filtered, 0.25, 3)
+        .await
+        .unwrap();
+    assert!(
+        !rep_q1b_ok
+            .retired_violations
+            .iter()
+            .any(|v| v.hyp_id == "HYP-031"),
+        "priv_kl_refusal_filtered=true must clear HYP-031"
+    );
+}

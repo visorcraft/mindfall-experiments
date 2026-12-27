@@ -869,24 +869,25 @@ fn evaluate_retired_rules(
     // HYP-031 (code_audit_bug_guard): Static code inspection of Qwen4 Stage-2 flagged
     // unfiltered t_priv_logits on frozen Q1 as a suspected refusal-re-injection bug
     // (shared by Q1C-A and Q1C-B, not yet experimentally isolated; controlled Q1D ablation in flight).
+    // Applies broadly to ALL qwen4_35b stage1 runs with priv_kl > 0 (including descendants of
+    // qwen4_step_q1*, qwen4_q1b_*, qwen4_q1c_*, qwen4_q1d_*, etc.) unless refusal filtering is enabled.
+    let priv_kl_filtered = extra_bool(knobs, "priv_kl_refusal_filtered") == Some(true)
+        || extra_bool(knobs, "priv_kl_filter_refusals") == Some(true);
     if model_family == "qwen4_35b"
         && stage == "stage1"
         && knobs.priv_kl.unwrap_or(0.0) > 0.0
-        && extra_bool(knobs, "priv_kl_filter_refusals") != Some(true)
-        && knobs
-            .parent_run_id
-            .as_deref()
-            .is_some_and(|p| p.starts_with("qwen4_step_q1"))
+        && !priv_kl_filtered
     {
         push_violation(
             &mut violations,
             hypotheses,
             "HYP-031",
             "Code-audit bug guard: unfiltered priv_kl on frozen Q1 teacher for Qwen4",
-            "Filter refusal prefixes from t_priv_logits (priv_kl_filter_refusals=true) whenever running priv_kl > 0 against Q1 on Qwen4 (code-audit bug guard; controlled Q1D ablation in flight).",
+            "Filter refusal prefixes from t_priv_logits (priv_kl_refusal_filtered=true / priv_kl_filter_refusals=true) whenever running priv_kl > 0 on Qwen4 (code-audit bug guard; controlled Q1D ablation in flight).",
             format!(
-                "code_audit_bug_guard: qwen4_35b stage1 priv_kl={} without priv_kl_filter_refusals=true runs unfiltered frozen Q1 refusal logits on answerable rows (controlled Q1D ablation in flight)",
-                knobs.priv_kl.unwrap_or(0.0)
+                "code_audit_bug_guard: qwen4_35b stage1 priv_kl={} (parent={:?}) without priv_kl_refusal_filtered=true / priv_kl_filter_refusals=true runs unfiltered teacher refusal logits on answerable rows (controlled Q1D ablation in flight)",
+                knobs.priv_kl.unwrap_or(0.0),
+                knobs.parent_run_id
             ),
         );
     }

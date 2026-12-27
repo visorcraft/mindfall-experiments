@@ -67,6 +67,14 @@ pub struct RegistryStore {
     session: MongrelSession,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct StagedBatch {
+    pub runs: Vec<RunRecord>,
+    pub checkpoints: Vec<CheckpointRecord>,
+    pub failure_traces: Vec<FailureTraceRecord>,
+    pub retired_hypotheses: Vec<RetiredHypothesisRecord>,
+}
+
 impl RegistryStore {
     /// Open an existing MongrelDB directory or create a new one, ensuring all
     /// tables and secondary indexes (Bitmap + FM-index) exist.
@@ -353,6 +361,133 @@ impl RegistryStore {
         for (table, _) in ALL_TABLES {
             let _ = self.db.flush_table(table)?;
         }
+        Ok(())
+    }
+
+    /// Atomically validate and commit an entire staged batch into MongrelDB and
+    /// canonical `ledger/*.jsonl`. If ANY record fails individual validation,
+    /// checkpoint ownership checks, or cross-record FK / cycle / commercial-clean
+    /// lineage integrity, returns `Err` with ZERO writes to `db/` or `ledger/`.
+    pub fn commit_batch(&self, mut batch: StagedBatch) -> Result<()> {
+        if batch.runs.is_empty()
+            && batch.checkpoints.is_empty()
+            && batch.failure_traces.is_empty()
+            && batch.retired_hypotheses.is_empty()
+        {
+            return Ok(());
+        }
+
+        // Phase 1: Validate every staged record and overlay onto current ledgers in memory.
+        for r in &mut batch.runs {
+            r.validate()?;
+            r.ensure_config_hash();
+            r.validate()?;
+        }
+        for c in &batch.checkpoints {
+            c.validate()?;
+        }
+        for t in &batch.failure_traces {
+            t.validate()?;
+        }
+        for h in &batch.retired_hypotheses {
+            h.validate()?;
+        }
+
+        let was_in_sync = self.is_db_synced_with_ledgers()?;
+        let runs_path = self.ledger_dir.join(RUNS_LEDGER);
+        let ckpts_path = self.ledger_dir.join(CHECKPOINTS_LEDGER);
+        let traces_path = self.ledger_dir.join(FAILURE_TRACES_LEDGER);
+        let hyps_path = self.ledger_dir.join(RETIRED_HYPOTHESES_LEDGER);
+
+        let mut candidate_runs: Vec<RunRecord> = read_jsonl(&runs_path)?;
+        let mut candidate_ckpts: Vec<CheckpointRecord> = read_jsonl(&ckpts_path)?;
+        let mut candidate_traces: Vec<FailureTraceRecord> = read_jsonl(&traces_path)?;
+        let mut candidate_hyps: Vec<RetiredHypothesisRecord> = read_jsonl(&hyps_path)?;
+
+        for r in &batch.runs {
+            upsert_vec_by_key(&mut candidate_runs, r.clone(), |x| x.run_id.as_str());
+        }
+        for c in &batch.checkpoints {
+            if let Some(existing) = candidate_ckpts.iter().find(|x| x.ckpt_id == c.ckpt_id) {
+                if existing.run_id != c.run_id || existing.step != c.step {
+                    return Err(TrialDbError::Validation(format!(
+                        "checkpoint '{}' belongs to (run_id='{}', step={}); refusing to overwrite with (run_id='{}', step={})",
+                        c.ckpt_id, existing.run_id, existing.step, c.run_id, c.step
+                    )));
+                }
+            }
+            upsert_vec_by_key(&mut candidate_ckpts, c.clone(), |x| x.ckpt_id.as_str());
+        }
+        for t in &batch.failure_traces {
+            upsert_vec_by_key(&mut candidate_traces, t.clone(), |x| x.trace_id.as_str());
+        }
+        for h in &batch.retired_hypotheses {
+            upsert_vec_by_key(&mut candidate_hyps, h.clone(), |x| x.hyp_id.as_str());
+        }
+
+        validate_cross_record_integrity(&candidate_runs, &candidate_ckpts, &candidate_traces)?;
+
+        // Phase 2: All checks passed — commit into a single MongrelDB transaction + atomic ledger writes.
+        self.invalidate_ledger_sync_digest();
+        let run_cells: Vec<_> = batch.runs.iter().map(run_to_cells).collect();
+        let ckpt_cells: Vec<_> = batch.checkpoints.iter().map(checkpoint_to_cells).collect();
+        let trace_cells: Vec<_> = batch
+            .failure_traces
+            .iter()
+            .map(failure_trace_to_cells)
+            .collect();
+        let hyp_cells: Vec<_> = batch
+            .retired_hypotheses
+            .iter()
+            .map(retired_hypothesis_to_cells)
+            .collect();
+
+        self.db.transaction(|txn| {
+            for cells in &run_cells {
+                txn.upsert("runs", cells.clone(), UpsertAction::DoUpdate(cells.clone()))?;
+            }
+            for cells in &ckpt_cells {
+                txn.upsert(
+                    "checkpoints",
+                    cells.clone(),
+                    UpsertAction::DoUpdate(cells.clone()),
+                )?;
+            }
+            for cells in &trace_cells {
+                txn.upsert(
+                    "failure_traces",
+                    cells.clone(),
+                    UpsertAction::DoUpdate(cells.clone()),
+                )?;
+            }
+            for cells in &hyp_cells {
+                txn.upsert(
+                    "retired_hypotheses",
+                    cells.clone(),
+                    UpsertAction::DoUpdate(cells.clone()),
+                )?;
+            }
+            Ok(())
+        })?;
+
+        if !batch.runs.is_empty() {
+            let _ = self.db.flush_table("runs")?;
+            write_jsonl_atomic(&runs_path, &candidate_runs)?;
+        }
+        if !batch.checkpoints.is_empty() {
+            let _ = self.db.flush_table("checkpoints")?;
+            write_jsonl_atomic(&ckpts_path, &candidate_ckpts)?;
+        }
+        if !batch.failure_traces.is_empty() {
+            let _ = self.db.flush_table("failure_traces")?;
+            write_jsonl_atomic(&traces_path, &candidate_traces)?;
+        }
+        if !batch.retired_hypotheses.is_empty() {
+            let _ = self.db.flush_table("retired_hypotheses")?;
+            write_jsonl_atomic(&hyps_path, &candidate_hyps)?;
+        }
+
+        self.update_ledger_sync_digest_if_synced(was_in_sync)?;
         Ok(())
     }
 
