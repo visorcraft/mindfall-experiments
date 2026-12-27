@@ -2,7 +2,7 @@
 
 [Recipe index](../README.md) · [Machine recipe](c2a_w21_antifa_v2.json)
 
-**cascade3_c2a_w21_antifa_v2, ckpt90.** The CHSP v2 arm scored 236/500 (47.20%, inv=0) on Wu 2025 versus 245/500 for text RAG. It got 20/30 on _abs and falsely abstained on 72/470 (15.32%). GenCap was 38/40. Locked-120 symbol F1 was 0.2021, answer F1 0.2023 and abstention accuracy 0.9583. False abstention and both F1 scores miss the [promotion gates](c2b_v44bal3.md#promotion-gates). Full Suite 1 and CHSP v2 parity have no confirmed pass.
+**cascade3_c2a_w21_antifa_v2, ckpt90.** The CHSP v2 arm scored 236/500 (47.20%, inv=0) on Wu 2025 versus 245/500 for text RAG. It got 20/30 on _abs and falsely abstained on 72/470 (15.32%). GenCap was 38/40. Locked-120 symbol F1 was 0.2021, answer F1 0.2023 and abstention accuracy 0.9583. False abstention and both F1 scores miss the [promotion gates](c2b_v44bal4.md#promotion-gates). Full Suite 1 and CHSP v2 parity have no confirmed pass.
 
 ## Lineage and scope
 

@@ -1,31 +1,35 @@
 # Nemotron-3.5-Bolt-E4B (`bolt_e4b`) Leaderboard
 
 - **Partition:** `db/bolt/` + `ledger/bolt/` (embedded MongrelDB + DataFusion SQL)
-- **Counts:** `112` runs (`94` `commercial_clean`, `18` `research_only_squad2`), `180` checkpoints, `21` failure traces, `28` active retired-hypothesis guards
+- **Counts:** `113` runs (`95` `commercial_clean`, `18` `research_only_squad2`), `184` checkpoints, `21` failure traces, `28` active retired-hypothesis guards
 
 ## Commercial-Clean Evaluated Checkpoints
 
 | Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `stage1_r64_text_teacher_v44bal3_v2_ckpt90` | `stage1_r64_text_teacher_v44bal3_v2` | 90 | `running` | 52.00% | 51.06% | 66.67% | 7.87% | 36.84% | 44.36% | 37/40 | — | — | — | — |
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt90` | `w21_v2_text_teacher_lowfa_r64_180` | 90 | `completed` | 51.40% | 53.83% | 13.33% | 2.34% | 36.09% | 48.87% | 36/40 | — | — | — | — |
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt45` | `w21_v2_text_teacher_lowfa_r64_180` | 45 | `completed` | 51.00% | 52.77% | 23.33% | 2.55% | 36.09% | 42.11% | 36/40 | — | — | — | — |
+| `stage1_r64_text_teacher_v44bal3_v2_ckpt180` | `stage1_r64_text_teacher_v44bal3_v2` | 180 | `running` | 50.40% | 49.79% | 60.00% | 9.15% | 36.09% | 42.86% | — | — | — | — | — |
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt180` | `w21_v2_text_teacher_lowfa_r64_180` | 180 | `completed` | 49.20% | 51.91% | 6.67% | 3.40% | 34.59% | 42.86% | 35/40 | — | — | — | — |
 | `stage1_r64_text_teacher_v44bal3_ckpt180` | `stage1_r64_text_teacher_v44bal3` | 180 | `completed` | 48.00% | 46.17% | 76.67% | 14.89% | 38.35% | 33.83% | 37/40 | — | — | — | — |
 | `stage1_r64_text_teacher_v44bal3_ckpt90` | `stage1_r64_text_teacher_v44bal3` | 90 | `completed` | 47.60% | 46.60% | 63.33% | 8.94% | 33.83% | 38.35% | 36/40 | — | — | — | — |
-| `direct_r32_kv70_text30_v44bal3_ckpt150` | `direct_r32_kv70_text30_v44bal3` | 150 | `running` | 47.20% | 46.38% | 60.00% | 12.34% | 35.34% | 39.85% | 35/40 | 0.1192 | 0.2037 | — | — |
-| `direct_r32_kv70_text30_v44bal3_ckpt120` | `direct_r32_kv70_text30_v44bal3` | 120 | `running` | 46.80% | 46.60% | 50.00% | 10.43% | 35.34% | 36.09% | 35/40 | 0.1377 | 0.1967 | — | 0/600 |
+| `direct_r32_kv70_text30_v44bal3_ckpt150` | `direct_r32_kv70_text30_v44bal3` | 150 | `completed` | 47.20% | 46.38% | 60.00% | 12.34% | 35.34% | 39.85% | 35/40 | 0.1192 | 0.2037 | 0.2483 | 0/600 |
+| `direct_r32_kv70_text30_v44bal3_ckpt120` | `direct_r32_kv70_text30_v44bal3` | 120 | `completed` | 46.80% | 46.60% | 50.00% | 10.43% | 35.34% | 36.09% | 35/40 | 0.1377 | 0.1967 | 0.2402 | 0/600 |
 | `stage1_r64_text_teacher_v44bal3_ckpt135` | `stage1_r64_text_teacher_v44bal3` | 135 | `completed` | 46.80% | 44.89% | 76.67% | 17.66% | 35.34% | 34.59% | 36/40 | — | — | — | — |
 | `w21_v2_ctrl_abs015_r16_180_ckpt180` | `w21_v2_ctrl_abs015_r16_180` | 180 | `completed` | 46.80% | 48.30% | 23.33% | 2.98% | 29.32% | 44.36% | 35/40 | — | — | — | — |
 | `w21_direct_mixed_kv75_text25_r16_s150_ckpt90` | `w21_direct_mixed_kv75_text25_r16_s150` | 90 | `completed` | 46.40% | 47.45% | 30.00% | 7.87% | 32.33% | 38.35% | 36/40 | 0.2671 | 0.2611 | 0.1695 | 0/600 |
+| `direct_r32_kv70_text30_v44bal4_ckpt150` | `direct_r32_kv70_text30_v44bal4` | 150 | `completed` | 46.40% | 45.11% | 66.67% | 10.43% | 34.59% | 33.83% | 35/40 | 0.2057 | 0.2422 | — | — |
 | `w21_v2_text_teacher_lowfa_r64_180_ckpt135` | `w21_v2_text_teacher_lowfa_r64_180` | 135 | `completed` | 46.20% | 48.72% | 6.67% | 2.77% | 29.32% | 41.35% | 35/40 | — | — | — | — |
 | `w21_text_teacher_r16_180_ckpt135` | `w21_text_teacher_r16_180` | 135 | `completed` | 46.20% | 44.89% | 66.67% | 23.40% | 27.82% | 40.60% | 35/40 | — | — | — | — |
 | `w21_direct_mixed_kv75_text25_r16_s150_ckpt120` | `w21_direct_mixed_kv75_text25_r16_s150` | 120 | `completed` | 45.60% | 47.45% | 16.67% | 3.83% | 32.33% | 36.84% | 36/40 | 0.2814 | 0.2782 | 0.1908 | — |
 | `champion_base_r16_150_b_kv75_text25_ckpt150` | `champion_base_r16_150_b_kv75_text25` | 150 | `completed` | 45.40% | 46.38% | 30.00% | 5.32% | 33.08% | 33.08% | 35/40 | 0.1957 | 0.2338 | 0.1917 | 0/600 |
-| `direct_r32_kv70_text30_v44bal3_ckpt90` | `direct_r32_kv70_text30_v44bal3` | 90 | `running` | 45.20% | 44.04% | 63.33% | 13.19% | 35.34% | 35.34% | 35/40 | 0.1490 | 0.1876 | — | 0/600 |
+| `direct_r32_kv70_text30_v44bal3_ckpt90` | `direct_r32_kv70_text30_v44bal3` | 90 | `completed` | 45.20% | 44.04% | 63.33% | 13.19% | 35.34% | 35.34% | 35/40 | 0.1490 | 0.1876 | 0.1977 | 0/600 |
 | `stage1_r64_text_teacher_v44bal3_ckpt45` | `stage1_r64_text_teacher_v44bal3` | 45 | `completed` | 45.00% | 43.19% | 73.33% | 18.72% | 31.58% | 42.11% | 36/40 | — | — | — | — |
 | `w21_text_teacher_r16_180_ckpt180` | `w21_text_teacher_r16_180` | 180 | `completed` | 45.00% | 44.47% | 53.33% | 18.72% | 28.57% | 37.59% | 35/40 | — | — | — | — |
 | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2_ckpt150` | `champion_base_r16_fa4_150_kv75_text25_pa025_w21v2` | 150 | `completed` | 44.80% | 45.74% | 30.00% | 5.53% | 30.08% | 33.08% | 35/40 | — | — | — | — |
 | `w21_v2_ctrl_abs015_r16_180_ckpt135` | `w21_v2_ctrl_abs015_r16_180` | 135 | `completed` | 44.80% | 46.81% | 13.33% | 2.34% | 25.56% | 42.11% | 35/40 | — | — | — | — |
+| `direct_r32_fa5_plus22_kv70_text30_v44bal3_ckpt150` | `direct_r32_fa5_plus22_kv70_text30_v44bal3` | 150 | `running` | 44.60% | 44.68% | 43.33% | 7.23% | 32.33% | 37.59% | 36/40 | 0.1665 | 0.2081 | — | — |
 | `w21_direct_mixed_kv75_text25_r16_s150_ckpt150` | `w21_direct_mixed_kv75_text25_r16_s150` | 150 | `completed` | 44.40% | 45.11% | 33.33% | 8.30% | 35.34% | 38.35% | 36/40 | 0.3089 | 0.2895 | 0.1982 | 0/600 |
 | `champion_base_r16_150_b_kv75_text25_pa025_ckpt100` | `champion_base_r16_150_b_kv75_text25_pa025` | 100 | `completed` | 44.40% | — | 26.67% | 5.32% | — | — | 35/40 | — | — | — | — |
 | `champion_base_r16_150_a_kv100_ckpt150` | `champion_base_r16_150_a_kv100` | 150 | `completed` | 44.40% | 44.68% | 40.00% | 7.02% | 32.33% | 30.83% | 34/40 | — | — | — | — |
@@ -174,10 +178,9 @@
 | Run | Status | Host | Scope | r | LR | Steps | Notes |
 |---|---|---|---|---:|---:|---:|---|
 | `champion_base_r64_text240_kv60` | `paused` | `h100-new3` | `full_lora` | 64 | 5.0e-5 | 240 | Fresh rank-64 full-LoRA Stage 1 (--text-rag-only, lr=5e-5, seed=44) reached step 217/240 before eu-north1 drain/delete; ckpt60/120/180 safely backed up pending resume/Stage-2 on steady GPU. |
-| `direct_r32_kv70_text30_v44bal4` | `running` | `colab-g4-2` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student on v44_balanced_v4 (+1,500 diverse git/SWE/exact-copy rows) + ood288 + plain_anchor=0.18 + abs_cap=0.030 + anti_refusal_include_access_phrases: launching on Colab g4_2. |
-| `stage1_r64_text_teacher_v44bal3_v2` | `running` | `blackwell-npg4-es2` | `full_lora` | 64 | 5.0e-5 | 180 | Forensic v2 of stage1_r64_text_teacher_v44bal3 restoring 8-chunk distractor padding, abs_cap=0.015, anti_refusal=0.25/0.65, plain_anchor=0.35/0.45, and symbol_loss_weight=3.5: live on npG4-es2. |
-| `direct_r32_fa5_plus22_kv70_text30_v44bal3` | `running` | `hopper-ph200-n4` | `fa_plus_22` | 32 | 5.0e-5 | 150 | 1-variable 5-layer sibling of direct_r32_kv70_text30_v44bal3 adding L22 Q4 (scope=fa_plus_22, 23:8,5:4,11:4,17:4,22:4): launching on pH200-n4. |
-| `direct_r32_kv70_text30_v44bal3` | `running` | `blackwell-npg4-es4` | `full_lora` | 32 | 5.0e-5 | 150 | Zero-teacher direct 4L MongrelKV student (r=32/alpha=64, uniform lr=5e-5, 11 KV / 5 text, v44_balanced_v3 + ood96 + conflict v2, 150/150 done in 36.9m): ckpt150 NEW ALL-TIME PURE 4L MONGREL-KV RECORD 47.20% (236/500, +25 Qs > b5, _abs 60.00% [18/30], FA 12.34%, GC 35/40, L120 0.1192/0.2037/0.9667); ckpt120 46.80% (234/500, _abs 50.00% [15/30], FA 10.43%, GC 35/40, L120 0.1377/0.1967/0.9667, 12-cond Suite 1 same arm3=0.86/arm2=0.82 ood=0.92 0/600 front-gated leaks arm4 1.00); ckpt90 45.20% (226/500, _abs 63.33% [19/30], GC 35/40, L120 0.1490/0.1876/0.9833, 12-cond Suite 1 same=0.76 ood=0.92 0/600 front-gated leaks arm4 1.00). |
+| `stage1_r64_text_teacher_v44bal4_v3` | `running` | `hopper-ph200-n5` | `full_lora` | 64 | 5.0e-5 | 180 | Stage-1 r=64 plain-text RAG teacher v3 on v44_balanced_v4 + ood288 (8-chunk distractor padding, abs_cap=0.015, ar=0.25/0.65, pa=0.35/0.45): live on pH200-n5 (CPU-exact calibration match at ckpt45/90). |
+| `stage1_r64_text_teacher_v44bal3_v2` | `running` | `blackwell-npg4-es2` | `full_lora` | 64 | 5.0e-5 | 180 | Forensic v2 of stage1_r64_text_teacher_v44bal3 (8-chunk distractor padding + abs_cap=0.015 + ar=0.25/0.65 + pa=0.35/0.45 + sym=3.5, 180/180 CPU-exact): ckpt90 NEW ALL-TIME BOLT E4B RECORD 52.00% (260/500, inv=0, +20 Qs > v1, +3 Qs > w21_v2_r64, non_abs 51.06%, _abs 66.67% [20/30], FA 7.87%, GenCap 37/40); ckpt180 50.40% (252/500, inv=0, non_abs 49.79%, _abs 60.00% [18/30], FA 9.15%); ckpt45 & ckpt135 evals live on pH200-n6. |
+| `direct_r32_fa5_plus22_kv70_text30_v44bal3` | `running` | `hopper-ph200-n4` | `fa_plus_22` | 32 | 5.0e-5 | 150 | 1-variable 5-layer sibling of direct_r32_kv70_text30_v44bal3 adding L22 Q4 (150/150 done in 29.2m, CPU-exact audit PASS): ckpt150 Wu25 44.60% (223/500, inv=0, -13 Qs vs 4L 236/500 — 3rd controlled proof 4L > 5L!), non_abs 44.68%, _abs 43.33% (13/30), FA 7.23%, GenCap 36/40; L120 & ckpt120 evals live. |
 
 ## Live Pareto Frontier (`model=bolt_e4b`, `commercial_only=true`)
 
