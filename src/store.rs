@@ -370,12 +370,15 @@ impl RegistryStore {
     /// Durability & rollback invariant:
     /// - All staged `.tmp` ledger files are written and `sync_all()`ed, then renamed
     ///   BEFORE `self.db.transaction()` commits.
-    /// - If validation, staging, any `fs::rename`, or `self.db.transaction()` itself
-    ///   fails (0 WAL-committed DB writes), all renamed ledgers are restored from
-    ///   pre-commit snapshots (propagating any rollback error) and temp files removed.
-    /// - Once `self.db.transaction()` returns `Ok(())`, BOTH canonical ledgers AND
-    ///   the MongrelDB WAL are durably committed; a subsequent `flush_table()` error
-    ///   returns `Err` directly WITHOUT rolling back ledgers (avoiding split-brain).
+    /// - If validation, staging, any `fs::rename`, or a confirmed-abort failure from
+    ///   `self.db.transaction()` occurs (0 WAL-committed DB writes), all renamed
+    ///   ledgers are restored from pre-commit snapshots (propagating any rollback or
+    ///   temp-cleanup error).
+    /// - If `self.db.transaction()` returns `Ok(())`, `MongrelError::DurableCommit`,
+    ///   or `MongrelError::CommitOutcomeUnknown`, the WAL publication already succeeded
+    ///   or has indeterminate durability — canonical ledgers are NEVER rolled back
+    ///   (preventing split-brain), `.ledger_sync_sha256` stays invalidated, and any
+    ///   post-commit `flush_table()` or durable/indeterminate error is returned directly.
     pub fn commit_batch(&self, batch: StagedBatch) -> Result<()> {
         self.commit_batch_with_hooks(
             batch,
@@ -475,24 +478,35 @@ impl RegistryStore {
             Ok(())
         })();
         if let Err(e) = stage_res {
+            let mut cleanup_errs = Vec::new();
             for (_, tmp_path, _) in &staged_files {
-                let _ = fs::remove_file(tmp_path);
+                if let Err(ce) = remove_tmp_strict(tmp_path) {
+                    cleanup_errs.push(ce);
+                }
             }
-            return Err(e);
+            if cleanup_errs.is_empty() {
+                return Err(e);
+            }
+            return Err(TrialDbError::Validation(format!(
+                "staging temp ledgers failed ({e}); additionally temp cleanup failed: {}",
+                cleanup_errs.join("; ")
+            )));
         }
 
         // Phase 3: Rename all staged ledger files BEFORE committing the DB transaction.
-        // If ANY rename fails, roll back already-renamed ledger files (propagating any
-        // rollback error), clean up remaining temp files, and abort with ZERO DB writes!
+        // If ANY rename fails, roll back already-renamed ledger files and clean up
+        // remaining temp files (propagating all errors), aborting with ZERO DB writes!
         self.invalidate_ledger_sync_digest();
         for (renamed_count, (final_path, tmp_path, _)) in staged_files.iter().enumerate() {
             if let Err(e) = rename_fn(tmp_path, final_path) {
-                let rollback_errs = restore_ledger_snapshots(&staged_files, renamed_count);
+                let mut secondary_errs = restore_ledger_snapshots(&staged_files, renamed_count);
                 for (_, rem_tmp, _) in staged_files.iter().skip(renamed_count) {
-                    let _ = fs::remove_file(rem_tmp);
+                    if let Err(ce) = remove_tmp_strict(rem_tmp) {
+                        secondary_errs.push(ce);
+                    }
                 }
                 self.invalidate_ledger_sync_digest();
-                if rollback_errs.is_empty() {
+                if secondary_errs.is_empty() {
                     return Err(TrialDbError::Validation(format!(
                         "failed to rename ledger {} -> {}: {e}",
                         tmp_path.display(),
@@ -500,17 +514,18 @@ impl RegistryStore {
                     )));
                 }
                 return Err(TrialDbError::Validation(format!(
-                    "failed to rename ledger {} -> {} ({e}); additionally rollback encountered errors: {}",
+                    "failed to rename ledger {} -> {} ({e}); additionally rollback/cleanup encountered errors: {}",
                     tmp_path.display(),
                     final_path.display(),
-                    rollback_errs.join("; ")
+                    secondary_errs.join("; ")
                 )));
             }
         }
 
         // Phase 4: Commit into a single MongrelDB WAL transaction.
-        // ONLY roll back renamed ledgers if `self.db.transaction()` itself fails
-        // (when 0 DB writes committed).
+        // Roll back renamed ledgers ONLY on confirmed-abort errors; NEVER roll back on
+        // `MongrelError::DurableCommit` or `MongrelError::CommitOutcomeUnknown` where
+        // WAL publication already succeeded or has indeterminate durability!
         let run_cells: Vec<_> = batch.runs.iter().map(run_to_cells).collect();
         let ckpt_cells: Vec<_> = batch.checkpoints.iter().map(checkpoint_to_cells).collect();
         let trace_cells: Vec<_> = batch
@@ -555,8 +570,11 @@ impl RegistryStore {
             })
             .map_err(Into::into);
         if let Err(e) = txn_res {
-            let rollback_errs = restore_ledger_snapshots(&staged_files, staged_files.len());
             self.invalidate_ledger_sync_digest();
+            if !should_rollback_ledgers_on_db_error(&e) {
+                return Err(e);
+            }
+            let rollback_errs = restore_ledger_snapshots(&staged_files, staged_files.len());
             if rollback_errs.is_empty() {
                 return Err(e);
             }
@@ -1055,17 +1073,39 @@ fn stage_jsonl_tmp<T: Serialize>(
         Ok(())
     })();
     if let Err(e) = write_res {
-        if tmp_path.exists() {
-            if let Err(rm_err) = fs::remove_file(&tmp_path) {
-                return Err(TrialDbError::Validation(format!(
-                    "failed to write/sync temp ledger {} ({e}); additionally failed to clean up temp file: {rm_err}",
-                    tmp_path.display()
-                )));
-            }
+        if let Err(rm_err) = remove_tmp_strict(&tmp_path) {
+            return Err(TrialDbError::Validation(format!(
+                "failed to write/sync temp ledger {} ({e}); additionally {rm_err}",
+                tmp_path.display()
+            )));
         }
         return Err(e.into());
     }
     Ok((final_path.to_path_buf(), tmp_path, pre_commit_snapshot))
+}
+
+/// Remove a staged `.tmp` ledger file directly (without racy `exists()` check),
+/// ignoring ONLY `ErrorKind::NotFound` and propagating any other IO error.
+fn remove_tmp_strict(path: &Path) -> std::result::Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("remove temp {}: {err}", path.display())),
+    }
+}
+
+/// Returns `true` ONLY when a `self.db.transaction()` error represents a confirmed
+/// abort (0 WAL-committed writes). Returns `false` for `MongrelError::DurableCommit`
+/// and `MongrelError::CommitOutcomeUnknown` so canonical ledgers are NEVER rolled back
+/// when WAL publication already succeeded or has indeterminate durability.
+fn should_rollback_ledgers_on_db_error(err: &TrialDbError) -> bool {
+    !matches!(
+        err,
+        TrialDbError::Core(
+            mongreldb_core::MongrelError::DurableCommit { .. }
+                | mongreldb_core::MongrelError::CommitOutcomeUnknown { .. }
+        )
+    )
 }
 
 fn restore_ledger_snapshots(
@@ -2065,5 +2105,37 @@ mod tests {
             !db_dir.join(LEDGER_SYNC_DIGEST_FILE).exists(),
             "sync marker must remain un-updated until a clean flush/sync"
         );
+    }
+
+    #[test]
+    fn should_rollback_ledgers_respects_durable_and_indeterminate_mongrel_errors() {
+        let durable = TrialDbError::Core(mongreldb_core::MongrelError::DurableCommit {
+            epoch: 42,
+            message: "post-wal callback failed".into(),
+        });
+        assert!(
+            !should_rollback_ledgers_on_db_error(&durable),
+            "DurableCommit MUST NOT trigger ledger rollback"
+        );
+
+        let unknown = TrialDbError::Core(mongreldb_core::MongrelError::CommitOutcomeUnknown {
+            epoch: 43,
+            message: "wal sync outcome unknown".into(),
+        });
+        assert!(
+            !should_rollback_ledgers_on_db_error(&unknown),
+            "CommitOutcomeUnknown MUST NOT trigger ledger rollback"
+        );
+
+        let confirmed_abort = TrialDbError::Core(mongreldb_core::MongrelError::Conflict(
+            "write conflict".into(),
+        ));
+        assert!(
+            should_rollback_ledgers_on_db_error(&confirmed_abort),
+            "confirmed-abort MongrelError MUST trigger ledger rollback"
+        );
+
+        let validation_abort = TrialDbError::Validation("confirmed pre-commit abort".into());
+        assert!(should_rollback_ledgers_on_db_error(&validation_abort));
     }
 }
