@@ -1,0 +1,29 @@
+[package]
+name = "trial-db"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+description = "Embedded MongrelDB + DataFusion SQL experiment registry for Mindfall and MongrelKV training and evaluation trials."
+
+[lib]
+name = "trial_db"
+path = "src/lib.rs"
+
+[[bin]]
+name = "trial-db"
+path = "src/main.rs"
+
+[dependencies]
+mongreldb-core = "0.70.4"
+mongreldb-query = "0.70.4"
+arrow = "60"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+
+[dev-dependencies]
+tempfile = "3"

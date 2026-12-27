@@ -1,0 +1,15 @@
+# Build artifacts
+/target/
+
+# Live materialized MongrelDB directory (rebuilt deterministically from ledger/*.jsonl via `trial-db rebuild`)
+/db/
+.mongreldb-*.lock
+
+# Local transient imports (keep imports/.gitkeep tracked)
+/imports/*
+!/imports/.gitkeep
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*.tmp
