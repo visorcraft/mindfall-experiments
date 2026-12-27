@@ -24,20 +24,26 @@ pub enum Wu25CompletenessPolicy {
 
 const WU25_EXPECTED_TOTAL: i64 = 500;
 
-const WU25_TOTAL_COUNT_KEYS: &[&str] = &["n", "n_total", "n_questions", "total"];
-const WU25_VALID_COUNT_KEYS: &[&str] = &["n_valid", "n_valid_judgments", "valid_judgments"];
+const WU25_TOTAL_COUNT_KEYS: &[&str] = &[
+    "n",
+    "n_total",
+    "n_questions",
+    "total",
+    "wu25_n",
+    "wu25_n_total",
+];
+const WU25_VALID_COUNT_KEYS: &[&str] = &[
+    "n_valid",
+    "n_valid_judgments",
+    "valid_judgments",
+    "wu25_n_valid",
+    "wu25_n_valid_judgments",
+];
 const WU25_INVALID_COUNT_KEYS: &[&str] = &[
     "judge_invalid_count",
     "invalid_judgments",
     "n_invalid",
     "invalid",
-    "wu25_judge_invalid",
-];
-const WU25_PREFIXED_COUNT_KEYS: &[&str] = &[
-    "wu25_n",
-    "wu25_n_total",
-    "wu25_n_valid",
-    "wu25_n_valid_judgments",
     "wu25_n_invalid",
     "wu25_judge_invalid",
 ];
@@ -140,7 +146,6 @@ fn is_wu25_count_telemetry_key(lower: &str) -> bool {
     WU25_TOTAL_COUNT_KEYS.contains(&lower)
         || WU25_VALID_COUNT_KEYS.contains(&lower)
         || WU25_INVALID_COUNT_KEYS.contains(&lower)
-        || WU25_PREFIXED_COUNT_KEYS.contains(&lower)
 }
 
 /// Fail closed if untrusted generic `telemetry_json` attempts to inject Wu 2025 /
@@ -300,9 +305,7 @@ fn validate_checkpoint_record_wu25(
     };
     let has_telemetry_wu25 = tel_obj.keys().any(|k| {
         let lower = k.to_ascii_lowercase();
-        is_wu25_score_telemetry_key(&lower)
-            && !WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
-            && !WU25_PREFIXED_COUNT_KEYS.contains(&lower.as_str())
+        is_wu25_score_telemetry_key(&lower) && !is_wu25_count_telemetry_key(&lower)
     });
     if !checkpoint_has_any_wu25(ckpt) && !has_telemetry_wu25 {
         return Ok(());
@@ -766,8 +769,10 @@ fn apply_train_summary_to_checkpoint(ckpt: &mut CheckpointRecord, val: &JsonValu
             if is_wu25_score_telemetry_key(&lower)
                 || WU25_VALID_COUNT_KEYS.contains(&lower.as_str())
                 || WU25_INVALID_COUNT_KEYS.contains(&lower.as_str())
-                || WU25_PREFIXED_COUNT_KEYS.contains(&lower.as_str())
-                || matches!(lower.as_str(), "n_total" | "n_questions")
+                || matches!(
+                    lower.as_str(),
+                    "n_total" | "n_questions" | "wu25_n" | "wu25_n_total"
+                )
             {
                 return Err(TrialDbError::Validation(format!(
                     "train_summary: refusing untrusted Wu 2025 score or completeness count key '{k}'"

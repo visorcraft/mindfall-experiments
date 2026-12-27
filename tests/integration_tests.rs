@@ -2814,6 +2814,28 @@ async fn wu25_all_six_bypasses_and_atomic_snapshot_fail_closed() {
             .is_err(),
         "conflicting aliases n=500 vs total=50 MUST be hard-rejected"
     );
+    let prefixed_alias_conflict = dir.path().join("prefixed_alias_conflict.json");
+    std::fs::write(
+        &prefixed_alias_conflict,
+        r#"{
+            "run_id": "bolt_wu25_bypass_test",
+            "step": 7,
+            "wu25_overall": 0.72,
+            "n": 500,
+            "n_valid": 500,
+            "judge_invalid_count": 0,
+            "wu25_n": 450,
+            "wu25_n_valid": 440,
+            "wu25_n_invalid": 10
+        }"#,
+    )
+    .unwrap();
+    assert!(
+        ingest_eval_json(&store, &prefixed_alias_conflict, None, None)
+            .await
+            .is_err(),
+        "conflicting wu25_n/wu25_n_valid/wu25_n_invalid aliases MUST be hard-rejected"
+    );
     assert!(store.load_checkpoints_via_sql().await.unwrap().is_empty());
 
     // 4. own_rag_prompt_text_rag_partial_arm_rejected
