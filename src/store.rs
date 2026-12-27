@@ -365,17 +365,37 @@ impl RegistryStore {
     }
 
     /// Atomically validate and commit an entire staged batch into MongrelDB and
-    /// canonical `ledger/*.jsonl`. If ANY record fails individual validation,
-    /// checkpoint ownership checks, or cross-record FK / cycle / commercial-clean
-    /// lineage integrity, or if ledger rename / DB commit fails, returns `Err`
-    /// with ZERO committed writes to `db/` or `ledger/` (propagating any rollback error).
+    /// canonical `ledger/*.jsonl`.
+    ///
+    /// Durability & rollback invariant:
+    /// - All staged `.tmp` ledger files are written and `sync_all()`ed, then renamed
+    ///   BEFORE `self.db.transaction()` commits.
+    /// - If validation, staging, any `fs::rename`, or `self.db.transaction()` itself
+    ///   fails (0 WAL-committed DB writes), all renamed ledgers are restored from
+    ///   pre-commit snapshots (propagating any rollback error) and temp files removed.
+    /// - Once `self.db.transaction()` returns `Ok(())`, BOTH canonical ledgers AND
+    ///   the MongrelDB WAL are durably committed; a subsequent `flush_table()` error
+    ///   returns `Err` directly WITHOUT rolling back ledgers (avoiding split-brain).
     pub fn commit_batch(&self, batch: StagedBatch) -> Result<()> {
-        self.commit_batch_with_renamer(batch, |src, dst| fs::rename(src, dst))
+        self.commit_batch_with_hooks(
+            batch,
+            |src, dst| fs::rename(src, dst),
+            |db, table| {
+                let _ = db.flush_table(table)?;
+                Ok(())
+            },
+        )
     }
 
-    fn commit_batch_with_renamer<F>(&self, mut batch: StagedBatch, mut rename_fn: F) -> Result<()>
+    fn commit_batch_with_hooks<FR, FF>(
+        &self,
+        mut batch: StagedBatch,
+        mut rename_fn: FR,
+        mut flush_fn: FF,
+    ) -> Result<()>
     where
-        F: FnMut(&Path, &Path) -> std::io::Result<()>,
+        FR: FnMut(&Path, &Path) -> std::io::Result<()>,
+        FF: FnMut(&Database, &str) -> Result<()>,
     {
         if batch.runs.is_empty()
             && batch.checkpoints.is_empty()
@@ -473,18 +493,24 @@ impl RegistryStore {
                 }
                 self.invalidate_ledger_sync_digest();
                 if rollback_errs.is_empty() {
-                    return Err(e.into());
+                    return Err(TrialDbError::Validation(format!(
+                        "failed to rename ledger {} -> {}: {e}",
+                        tmp_path.display(),
+                        final_path.display()
+                    )));
                 }
                 return Err(TrialDbError::Validation(format!(
-                    "ledger rename failed ({e}); additionally rollback encountered errors: {}",
+                    "failed to rename ledger {} -> {} ({e}); additionally rollback encountered errors: {}",
+                    tmp_path.display(),
+                    final_path.display(),
                     rollback_errs.join("; ")
                 )));
             }
         }
 
-        // Phase 4: Commit into a single MongrelDB transaction + flush affected tables.
-        // If DB commit or flush fails, roll back ALL renamed ledger files (propagating
-        // any rollback error) so DB and ledgers stay strictly consistent!
+        // Phase 4: Commit into a single MongrelDB WAL transaction.
+        // ONLY roll back renamed ledgers if `self.db.transaction()` itself fails
+        // (when 0 DB writes committed).
         let run_cells: Vec<_> = batch.runs.iter().map(run_to_cells).collect();
         let ckpt_cells: Vec<_> = batch.checkpoints.iter().map(checkpoint_to_cells).collect();
         let trace_cells: Vec<_> = batch
@@ -498,8 +524,9 @@ impl RegistryStore {
             .map(retired_hypothesis_to_cells)
             .collect();
 
-        let db_res: Result<()> = (|| {
-            self.db.transaction(|txn| {
+        let txn_res: Result<()> = self
+            .db
+            .transaction(|txn| {
                 for cells in &run_cells {
                     txn.upsert("runs", cells.clone(), UpsertAction::DoUpdate(cells.clone()))?;
                 }
@@ -525,31 +552,34 @@ impl RegistryStore {
                     )?;
                 }
                 Ok(())
-            })?;
-            if !batch.runs.is_empty() {
-                let _ = self.db.flush_table("runs")?;
-            }
-            if !batch.checkpoints.is_empty() {
-                let _ = self.db.flush_table("checkpoints")?;
-            }
-            if !batch.failure_traces.is_empty() {
-                let _ = self.db.flush_table("failure_traces")?;
-            }
-            if !batch.retired_hypotheses.is_empty() {
-                let _ = self.db.flush_table("retired_hypotheses")?;
-            }
-            Ok(())
-        })();
-        if let Err(e) = db_res {
+            })
+            .map_err(Into::into);
+        if let Err(e) = txn_res {
             let rollback_errs = restore_ledger_snapshots(&staged_files, staged_files.len());
             self.invalidate_ledger_sync_digest();
             if rollback_errs.is_empty() {
                 return Err(e);
             }
             return Err(TrialDbError::Validation(format!(
-                "database commit failed ({e}); additionally ledger rollback encountered errors: {}",
+                "database transaction failed ({e}); additionally ledger rollback encountered errors: {}",
                 rollback_errs.join("; ")
             )));
+        }
+
+        // Phase 5: WAL commit succeeded — BOTH ledgers AND MongrelDB WAL are durably committed.
+        // Flush affected tables into `.sr` sorted runs; if a post-commit flush fails, return Err
+        // directly WITHOUT rolling back ledgers so DB and ledgers stay 100% consistent.
+        if !batch.runs.is_empty() {
+            flush_fn(&self.db, "runs")?;
+        }
+        if !batch.checkpoints.is_empty() {
+            flush_fn(&self.db, "checkpoints")?;
+        }
+        if !batch.failure_traces.is_empty() {
+            flush_fn(&self.db, "failure_traces")?;
+        }
+        if !batch.retired_hypotheses.is_empty() {
+            flush_fn(&self.db, "retired_hypotheses")?;
         }
 
         self.update_ledger_sync_digest_if_synced(was_in_sync)?;
@@ -1017,11 +1047,23 @@ fn stage_jsonl_tmp<T: Serialize>(
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join(tmp_name);
-    {
+    let write_res: std::io::Result<()> = (|| {
         use std::io::Write;
         let mut f = fs::File::create(&tmp_path)?;
         f.write_all(buf.as_bytes())?;
         f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(e) = write_res {
+        if tmp_path.exists() {
+            if let Err(rm_err) = fs::remove_file(&tmp_path) {
+                return Err(TrialDbError::Validation(format!(
+                    "failed to write/sync temp ledger {} ({e}); additionally failed to clean up temp file: {rm_err}",
+                    tmp_path.display()
+                )));
+            }
+        }
+        return Err(e.into());
     }
     Ok((final_path.to_path_buf(), tmp_path, pre_commit_snapshot))
 }
@@ -1895,17 +1937,31 @@ mod tests {
 
         let mut call_idx = 0usize;
         let err = store
-            .commit_batch_with_renamer(batch, |src, dst| {
-                call_idx += 1;
-                if call_idx == 2 {
-                    // Create a real non-empty directory at dst so real OS fs::rename fails!
-                    fs::create_dir_all(dst)?;
-                    fs::write(dst.join("blocker"), b"nonempty")?;
-                }
-                fs::rename(src, dst)
-            })
+            .commit_batch_with_hooks(
+                batch,
+                |src, dst| {
+                    call_idx += 1;
+                    if call_idx == 2 {
+                        // Create a real non-empty directory at dst so real OS fs::rename fails!
+                        fs::create_dir_all(dst)?;
+                        fs::write(dst.join("blocker"), b"nonempty")?;
+                    }
+                    fs::rename(src, dst)
+                },
+                |db, table| {
+                    let _ = db.flush_table(table)?;
+                    Ok(())
+                },
+            )
             .expect_err("second rename against non-empty directory MUST fail");
-        assert!(!err.to_string().is_empty());
+        assert_eq!(
+            call_idx, 2,
+            "first rename (runs.jsonl) must succeed before second rename fails"
+        );
+        assert!(
+            err.to_string().contains("checkpoints.jsonl"),
+            "expected error to reference failing checkpoints.jsonl rename, got: {err}"
+        );
 
         // 1. runs.jsonl MUST be rolled back byte-for-byte to pre-commit bytes!
         assert_eq!(
@@ -1927,6 +1983,87 @@ mod tests {
         assert!(
             leftover_tmps.is_empty(),
             "no leftover .tmp files allowed after failed commit_batch"
+        );
+    }
+
+    #[tokio::test]
+    async fn commit_batch_post_commit_flush_failure_preserves_committed_db_and_ledgers() {
+        let dir = tempdir().unwrap();
+        let db_dir = dir.path().join("db");
+        let ledger_dir = dir.path().join("ledger");
+        let store = RegistryStore::open_or_create(&db_dir, &ledger_dir)
+            .await
+            .unwrap();
+
+        let committed_run = RunRecord {
+            run_id: "wal_committed_run".into(),
+            created_at: "2026-12-27T13:10:00Z".into(),
+            model_family: "bolt_e4b".into(),
+            git_sha: "5f49feb4".into(),
+            gpu_host: "h100-test".into(),
+            stage: "stage1".into(),
+            parent_run_id: None,
+            parent_ckpt_id: None,
+            license_tier: "commercial_clean".into(),
+            config_hash: String::new(),
+            lora_scope: None,
+            lora_r: None,
+            freeze_mlp_lora: None,
+            merge_init: None,
+            oscar: None,
+            lr: Some(5e-6),
+            steps: Some(10),
+            direct_eos: None,
+            onset_ce: None,
+            short_qa_eos: None,
+            long_ans_anti_eos_w: None,
+            long_ans_anti_eos_min_w: None,
+            multihop_w: None,
+            gate_kl_w: None,
+            gate_kl_evid_only: None,
+            brier_w: None,
+            tok2m_w: None,
+            priv_kl: None,
+            same_rag_kl: None,
+            abs_cap: None,
+            dataset_mix: Some("post_commit_flush_test".into()),
+            dataset_sha256: None,
+            cli_flags_json: "{}".into(),
+            status: "completed".into(),
+            notes: "Post-commit flush error must NOT roll back committed ledgers".into(),
+        };
+        let batch = StagedBatch {
+            runs: vec![committed_run],
+            checkpoints: Vec::new(),
+            failure_traces: Vec::new(),
+            retired_hypotheses: Vec::new(),
+        };
+
+        let err = store
+            .commit_batch_with_hooks(
+                batch,
+                |src, dst| fs::rename(src, dst),
+                |_db, table| {
+                    Err(TrialDbError::Validation(format!(
+                        "simulated post-commit flush failure on {table}"
+                    )))
+                },
+            )
+            .expect_err("simulated post-commit flush failure must return Err");
+        assert!(err
+            .to_string()
+            .contains("simulated post-commit flush failure"));
+
+        // BOTH MongrelDB WAL and ledger/runs.jsonl MUST retain the committed run (ZERO split-brain!).
+        let db_runs = store.load_runs_via_sql(None).await.unwrap();
+        assert_eq!(db_runs.len(), 1);
+        assert_eq!(db_runs[0].run_id, "wal_committed_run");
+        let ledger_runs: Vec<RunRecord> = read_jsonl(&ledger_dir.join(RUNS_LEDGER)).unwrap();
+        assert_eq!(ledger_runs.len(), 1);
+        assert_eq!(ledger_runs[0].run_id, "wal_committed_run");
+        assert!(
+            !db_dir.join(LEDGER_SYNC_DIGEST_FILE).exists(),
+            "sync marker must remain un-updated until a clean flush/sync"
         );
     }
 }
