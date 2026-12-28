@@ -1,6 +1,6 @@
 # Cascade 3 Stage 1 text teacher v8
 
-[`cascade3_stage1_text_teacher_v44bal7_v8`](stage1_text_teacher_v44bal7_v8.json) isolates the dataset mix against [v7](stage1_text_teacher_v44bal7_v7.md). All 3,600 rows come from `p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz`. TimeQA and NoMIRACL each contribute zero rows. Compare corresponding checkpoints to measure the combined effect of replacing both sources.
+[`cascade3_stage1_text_teacher_v44bal7_v8`](stage1_text_teacher_v44bal7_v8.json) trains exclusively on 100% native `v44_balanced_v7`. All 3,600 rows come from `p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz`.
 
 Training starts from fresh BF16 weights. Attention uses rank 64, alpha 128 and peak LR 2.6e-5. Mamba in_proj uses rank 16, alpha 32 and peak LR 1e-5. AdamW warms up for 22 steps and decays to 10% by step 225. Each step consumes 16 examples. The 48-prompt plain anchor keeps weight 0.50, probability 0.625 and a 128-token limit. Empty-memory KL and positive-only prefix unlikelihood are unchanged. Of 3,500 positives, 1,750 receive prefix penalties, including 875 for “I cannot determine”.
 

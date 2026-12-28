@@ -1,0 +1,83 @@
+{
+  "id": "eval_frozen_base_no_rag",
+  "family": "qwen4",
+  "model": "qwen4_35b",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "stage": "eval_only",
+  "status": "baseline",
+  "run_id": "qwen4_base_frozen",
+  "ckpt_id": "qwen4_base_frozen_no_rag",
+  "license_tier": "commercial_clean",
+  "adapter": null,
+  "arm": "mem_off",
+  "dtype": "bfloat16",
+  "enable_thinking": false,
+  "reasoning_effort": "none",
+  "fla_gdn_enabled": true,
+  "mindfall_revision": "260f1e24fc68ee349cb200ad68429742ab2fd59b",
+  "source_sha256": {
+    "suite.py": "57733d67fa9d5b5f00f78602e727c36b82c43b4d986c5572138644baa60392fc",
+    "eval_longmemeval_s.py": "2b8c5f25af7a2f736382299916d4d3188b5c14c1f3125a8d63b37794c3383238",
+    "memory_protocol.py": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97"
+  },
+  "commands": {
+    "longmemeval": [
+      "$RUN/suite.py",
+      "--family",
+      "qwen4",
+      "--benchmark",
+      "longmemeval",
+      "--model-path",
+      "$MODEL",
+      "--arms",
+      "mem_off",
+      "--output-dir",
+      "$EVAL/lme",
+      "--retriever-dir",
+      "$RETRIEVER",
+      "--top-k",
+      "8",
+      "--max-doc-tokens",
+      "2048",
+      "--max-new-tokens",
+      "128",
+      "--max-examples",
+      "500"
+    ],
+    "judge": [
+      "$MINDFALL_TRAIN/eval_longmemeval_s.py",
+      "--dataset-path",
+      "$LME_JSON",
+      "--judge-predictions",
+      "$EVAL/lme/longmemeval_s_traces.jsonl",
+      "--judge-backend",
+      "hf",
+      "--judge-model",
+      "Qwen/Qwen2.5-14B-Instruct",
+      "--judge-arms",
+      "mem_off",
+      "--judge-baseline-arm",
+      "mem_off",
+      "--bf16",
+      "--output-dir",
+      "$EVAL/judge"
+    ]
+  },
+  "trial_db_knobs": {
+    "stage": "eval_only",
+    "license_tier": "commercial_clean",
+    "lora_scope": "none",
+    "lora_r": 0,
+    "freeze_mlp_lora": false,
+    "merge_init": false,
+    "oscar": false,
+    "lr": 0.0,
+    "steps": 0,
+    "dataset_mix": "none",
+    "extra_flags": {
+      "eval_arm": "mem_off",
+      "zero_adapter": true
+    }
+  },
+  "notes": "End-Game Matrix Frozen Base No-RAG (mem_off, 0 adapter, doc_tokens=0) paper ablation baseline for Qwen4-35B-A3B on official LongMemEval-S 500/500 with HF Qwen/Qwen2.5-14B-Instruct judge."
+}

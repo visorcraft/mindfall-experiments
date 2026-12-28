@@ -1,7 +1,7 @@
 {
   "id": "stage1_r32_text_teacher_v44bal7_v8",
   "mindfall_revision": "260f1e24fc68ee349cb200ad68429742ab2fd59b",
-  "purpose": "Bolt Stage-1 r=32/64 text teacher 100% v44_balanced_v7 clean A/B control (zero TimeQA, zero NoMIRACL; identical r=32/64, 225 steps = 3,600 examples, max_abstain_frac=0.030, u_shape rank0=0.125, plain_anchor 0.60/0.60 to isolate public dataset effect vs stage1_r32_text_teacher_v44bal7_v7).",
+  "purpose": "Bolt Stage-1 r=32/64 text teacher 100% v44_balanced_v7 clean A/B control (100% native v44_balanced_v7; identical r=32/64, 225 steps = 3,600 examples, max_abstain_frac=0.030, u_shape rank0=0.125, plain_anchor 0.60/0.60 clean native v44_balanced_v7 baseline).",
   "default_preset": "bolt_e4b",
   "base_model_presets": {
     "bolt_e4b": {
@@ -49,11 +49,7 @@
     "dataset": "100pct_v44_balanced_v7_control",
     "post_cap_mix": {
       "v7": 8651,
-      "v7_pct": 100.0,
-      "timeqa": 0,
-      "timeqa_pct": 0.0,
-      "nomiracl": 0,
-      "nomiracl_pct": 0.0
+      "v7_pct": 100.0
     },
     "post_cap_abstain_by_source": {
       "w21_nearmiss_abs_twin": 226,

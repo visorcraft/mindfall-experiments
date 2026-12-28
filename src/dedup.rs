@@ -428,8 +428,8 @@ fn evaluate_retired_rules(
             &mut violations,
             hypotheses,
             "HYP-001",
-            "CC-BY-SA squad_v2 under commercial_clean",
-            "Never include squad_v2 / CC-BY-SA datasets, unverified ancestors, or non-commercial parent/teacher adapters in commercial_clean runs.",
+            "Non-commercial / CC-BY-SA third-party dataset under commercial_clean",
+            "Never include non-commercial / CC-BY-SA third-party datasets, unverified ancestors, or non-commercial parent/teacher adapters in commercial_clean runs.",
             detail,
         );
     }

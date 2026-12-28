@@ -72,7 +72,6 @@
     "main_rows": 6012,
     "multi_cite_pct": 72.02,
     "hard_abstentions": 359,
-    "squad": 0,
     "pii": 0,
     "eval_overlap": 0,
     "conflict_rows": 240,

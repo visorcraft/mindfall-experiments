@@ -1,8 +1,18 @@
-# Reusable recipes
+# Reusable Recipes
+
+All **68 permanent recipes** are organized cleanly by model family under [`bolt/`](bolt/) (`40`), [`qwen4/`](qwen4/) (`12`), and [`cascade3/`](cascade3/) (`16`), each paired with a human runbook (`.md`) and a machine manifest (`.json`) pinning input SHA-256s, exact CLI flags, and zero machine paths or credentials.
+
+## End-Game Champion Matrix (Recipe Map)
+
+| Model Family | Frozen Base No-RAG (`mem_off`) | Frozen Base + Text RAG | Stage-1 Text-RAG Trained | Zero-Shot Compressed Baseline | Stage-2 Compressed-State Student / Champion |
+|---|---|---|---|---|---|
+| **Nemotron-3.5-Bolt-E4B** (`bolt/`) | [`eval_frozen_base_no_rag`](bolt/eval_frozen_base_no_rag.md) ([JSON](bolt/eval_frozen_base_no_rag.json)) | [`eval_frozen_base_text_rag`](bolt/eval_frozen_base_text_rag.md) ([JSON](bolt/eval_frozen_base_text_rag.json)) | [`stage1_r32_text_teacher_v44bal7_v8`](bolt/stage1_r32_text_teacher_v44bal7_v8.md) ([JSON](bolt/stage1_r32_text_teacher_v44bal7_v8.json)) · [`w20_clean_text_rag_from_base`](bolt/w20_clean_text_rag_from_base.md) ([JSON](bolt/w20_clean_text_rag_from_base.json)) | [`eval_frozen_base_text_rag`](bolt/eval_frozen_base_text_rag.md) (`l23q8_restq4`) | **`s2_v8_180_s2v6cf`** ([MD](bolt/s2_v8_180_s2v6cf.md) · [JSON](bolt/s2_v8_180_s2v6cf.json)) · [`s2_v8_180_v2_tkl075`](bolt/s2_v8_180_v2_tkl075.md) ([JSON](bolt/s2_v8_180_v2_tkl075.json)) |
+| **Qwen4-35B-A3B** (`qwen4/`) | [`eval_frozen_base_no_rag`](qwen4/eval_frozen_base_no_rag.md) ([JSON](qwen4/eval_frozen_base_no_rag.json)) | [`eval_frozen_base_text_rag`](qwen4/eval_frozen_base_text_rag.md) ([JSON](qwen4/eval_frozen_base_text_rag.json)) | [`stage1_text_teacher_v44bal7_v7`](qwen4/stage1_text_teacher_v44bal7_v7.md) ([JSON](qwen4/stage1_text_teacher_v44bal7_v7.json)) · [`stage1_text_teacher_v44bal7_v8`](qwen4/stage1_text_teacher_v44bal7_v8.md) ([JSON](qwen4/stage1_text_teacher_v44bal7_v8.json)) | [`eval_v7_140_mhsp_v2_zeroshot`](qwen4/eval_v7_140_mhsp_v2_zeroshot.md) ([JSON](qwen4/eval_v7_140_mhsp_v2_zeroshot.json)) | **`stage2_mhsp_v2_student_v1`** ([MD](qwen4/stage2_mhsp_v2_student_v1.md) · [JSON](qwen4/stage2_mhsp_v2_student_v1.json)) · [`q1b_mhsp_k4v8_l35q8`](qwen4/q1b_mhsp_k4v8_l35q8.md) ([JSON](qwen4/q1b_mhsp_k4v8_l35q8.json)) |
+| **Cascade 3-30B-A3B** (`cascade3/`) | [`eval_frozen_base_no_rag`](cascade3/eval_frozen_base_no_rag.md) ([JSON](cascade3/eval_frozen_base_no_rag.json)) | [`eval_frozen_base_text_rag`](cascade3/eval_frozen_base_text_rag.md) ([JSON](cascade3/eval_frozen_base_text_rag.json)) | [`stage1_text_teacher_v44bal7_v9`](cascade3/stage1_text_teacher_v44bal7_v9.md) ([JSON](cascade3/stage1_text_teacher_v44bal7_v9.json)) · [`v10`](cascade3/stage1_text_teacher_v44bal7_v10.md) · [`v11`](cascade3/stage1_text_teacher_v44bal7_v11.md) | [`eval_v9_final_chsp_zeroshot`](cascade3/eval_v9_final_chsp_zeroshot.md) ([JSON](cascade3/eval_v9_final_chsp_zeroshot.json)) | **`stage2_chsp_student_v1`** ([MD](cascade3/stage2_chsp_student_v1.md) · [JSON](cascade3/stage2_chsp_student_v1.json)) |
 
 ## Standard Champion Training Process Flow
 
-Every model family (`bolt`, `cascade3`, `qwen4`) follows the same repeatable two-stage **Recipe → Train → Strict Eval → Forensic Audit → New Recipe Version** loop until a single checkpoint passes every champion gate simultaneously:
+Every model family (`bolt`, `qwen4`, `cascade3`) follows the same repeatable two-stage **Recipe → Train → Strict Eval → Forensic Audit → New Recipe Version** loop until a single checkpoint passes every champion gate simultaneously:
 
 ```mermaid
 flowchart LR
@@ -11,8 +21,8 @@ flowchart LR
   TE --> TF{"Teacher clears all gates?"}
   TF -- "No" --> TA["Forensic Trace + Code Audit -> Versioned Teacher Recipe (v2, v3...)"]
   TA --> T1
-  TF -- "Yes" --> S1["4. Matched Stage-2 Compressed-State Student Recipe (MKKV / CHSP v2 / MHSP v2)"]
-  S1 --> SE["5. Train + Full Cert (Wu25, GenCap, Locked-120, 12-cond Suite 1, HP500, Unseen OOD, Parity)"]
+  TF -- "Yes" --> S1["4. Matched Stage-2 Compressed-State Student Recipe (MKKV / MHSP v2 / CHSP)"]
+  S1 --> SE["5. Train + Full Cert (Wu25, GenCap, Locked-120, Suite 1, HP500, Unseen OOD, Parity)"]
   SE --> SF{"Single ckpt clears ALL gates?"}
   SF -- "No" --> SA["Forensic Trace + Code Audit -> Versioned Student Recipe (v2, v3...)"]
   SA --> S1
@@ -22,65 +32,133 @@ flowchart LR
 1. **Pre-launch discipline (mandatory before any GPU starts):**
    - Author a paired human runbook (`recipes/<model>/<id>.md`) and machine manifest (`recipes/<model>/<id>.json`) with pinned input SHA-256s, exact CLI arguments, and zero machine paths or credentials.
    - Run the real trainer CLI parser (`allow_abbrev=False`) and a deterministic CPU dataset/abstain/code/OOD/padding replay on the exact tokenizer and data files before launching GPU training.
-   - Check `trial-db check` against the per-model MongrelDB partition (`db/<model>/`) so retired hypotheses (`HYP-*`) and duplicate micro-sweeps fail closed.
+   - Check `trial-db check --model <family>` against the per-model MongrelDB partition (`db/<model>/`) so retired hypotheses (`HYP-*`) and duplicate micro-sweeps fail closed.
 2. **Stage 1 — Plain-Text RAG Teacher (fresh from unrotated BF16 base):**
-   - Train 100% plain-text RAG directly on saved ground-truth answers with **no warm-start** from prior adapters carrying high false-abstention priors, preserving 8-chunk distractor padding, tight calibrated `max_abstain_frac`, targeted refusal-prefix unlikelihood (without penalizing neutral factual openings), and frozen-base retention anchors.
-   - Run the post-train CPU-exact audit (`kept_abstain`, source counts, padding counts, `0` pack/length skips) and dual-backup every checkpoint as it closes.
+   - Train 100% plain-text RAG directly on saved ground-truth answers with calibrated `max_abstain_frac`, targeted refusal-prefix unlikelihood, 8-chunk distractor padding, and frozen-base retention anchors.
    - Evaluate every saved checkpoint on strict `500/500, inv=0` Wu et al. (ICLR 2025) with local HF `Qwen/Qwen2.5-14B-Instruct`, `GenCap`, and canonical `Locked-120`.
-   - **Iterate until teacher-qualified:** Whenever a teacher misses Wu 2025, `_abs >= 9/30`, `FA <= 5.0%`, `GenCap >= 36/40`, or `Locked-120`, run a quantitative forensic audit over the full failure traces and trainer source code, record causal findings, create a new versioned recipe (`v2`, `v3`, …), re-verify on CPU, and re-run. Never patch model failures with decode-time hacks.
-   - *Empirical proof:* On Bolt E4B, auditing Stage-1 `v1` (`238/500`) uncovered omitted 8-chunk distractor padding and high abstention dosage; restoring both in `v2` jumped the teacher **`+22 Qs` to `260/500 (52.00%, inv=0)`** with **`_abs 20/30 (66.7%)`** and **`GenCap 37/40 (92.5%)`** in a single iteration.
-3. **Stage 2 — Teacher–Data-Matched Compressed-State Student (`MKKV` / `CHSP v2` / `MHSP v2`):**
-   - Pin the winning Stage-1 Teacher checkpoint by exact SHA-256 **and match the student training data distribution to the teacher's data** (mismatched teacher/data cost `-26 Qs` on Bolt).
-   - Train fresh from unrotated BF16 base using conservative refusal-filtered `--privileged-clean-support-kl` (never full-document KL, never inference-time routers/gates), frozen-base retention anchors, and architecture-matched KV/state quantization.
-   - Run full single-checkpoint certification: strict `500/500, inv=0` Wu 2025 (`_abs >= 9/30`, `FA <= 5.0%`), `GenCap >= 36/40`, canonical `--suite2-chat-template` `Locked-120`, full 12-condition `Suite 1` (`>= 0.85` paired swap, `0` front-gated leaks), `HotpotQA-500`, `Unseen OOD`, and bit-exact codec parity.
-   - **Iterate until champion:** Feed any missed gate back into a forensic trace-and-code audit, version the student recipe, and repeat until one checkpoint passes every gate simultaneously.
+3. **Stage 2 — Teacher–Data-Matched Compressed-State Student (`MKKV` / `MHSP v2` / `CHSP`):**
+   - Pin the winning Stage-1 Teacher checkpoint by exact SHA-256, match the student data distribution, apply refusal-filtered clean-support KL + architecture-matched KV/state QAT, and certify on `Wu 2025`, `GenCap`, `Locked-120`, `Suite 1`, `HotpotQA-500`, `Unseen OOD`, and parity.
 4. **Registry & durability:**
-   - Ingest every run (passes and misses alike) into `db/<model>/` + `ledger/<model>/`, promote proven failure modes to `retired_hypotheses.jsonl`, and verify two independent SHA-256 backups beyond the worker before releasing compute.
+   - Ingest every run (passes and misses alike) into `db/<model>/` + `ledger/<model>/`, promote proven failure modes to `retired_hypotheses.jsonl`, and verify dual SHA-256 backups beyond the worker before releasing compute.
 
-## [Bolt](bolt/)
+See also [Bolt & Qwen4 Champion Forensics](champion_forensics.md).
 
-| Recipe | Files | Qualification |
+---
+
+## [Nemotron-3.5-Bolt-E4B](bolt/) (`40` permanent recipes)
+
+### Baselines & Evaluations (`3`)
+| Recipe | Files | Role / Status |
 | --- | --- | --- |
-| Stage-1 plain-text RAG teacher, rank 64, v44 balanced v3 | [Runbook](bolt/stage1_r64_text_teacher_v44bal3.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3.json) | Bolt sampling replayed and arguments parsed. GPU results pending. |
-| Stage-1 plain-text RAG teacher v2, rank 64, v44 balanced v3 | [Runbook](bolt/stage1_r64_text_teacher_v44bal3_v2.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3_v2.json) | Bolt CPU replay and parsers verified. GPU results pending. |
-| Stage-1 plain-text RAG teacher v3, rank 64, v44 balanced v4 + ood288 | [Runbook](bolt/stage1_r64_text_teacher_v44bal4_v3.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal4_v3.json) | Bolt CPU replay and parsers verified (`30/2,880` abstentions, `559` code draws, `191` OOD, `1,445` padded). GPU results pending. |
-| Zero-teacher direct MongrelKV student, rank 32, v44 balanced v4 | [Runbook](bolt/direct_r32_kv70_text30_v44bal4.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal4.json) | Bolt CPU replay and parser verified. Each update uses 11 KV and 5 text slots. GPU results pending. |
-| Zero-teacher direct MongrelKV student (4 layers), rank 32, v44 balanced v3 | [Runbook](bolt/direct_r32_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal3.json) | Bolt CPU replay and parsers verified. The nearest supported KV70/text30 split is 11 KV and 5 text per update. GPU results pending. |
-| Zero-teacher direct MongrelKV student (5 layers, adding L22 Q4), rank 32, v44 balanced v3 | [Runbook](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.json) | Bolt CPU replay and parsers verified. The nearest supported KV70/text30 split is 11 KV and 5 text per update. GPU results pending. |
-| Stage-2 MongrelKV student, rank 16, from the v44 balanced v3 rank-64 teacher | [Runbook](bolt/stage2_student_from_r64_v44bal3.md) · [JSON](bolt/stage2_student_from_r64_v44bal3.json) | Frozen checkpoint-90, 12 KV and 4 text per update. CPU replay and parsers verified. Student GPU results pending. |
-| Stage-2 MongrelKV student, rank 16, from the v44 balanced v4 rank-64 teacher (v3) | [Runbook](bolt/stage2_student_from_r64_v44bal4_v3.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v3.json) | Matched to Stage-1 v3 (`v44_balanced_v4 + ood288`), `max_abstain_frac=0.015`, split LR `5e-6/5e-5`. Completed (`176/500`, FA `2.13%`, `formal 0.378/0.398`, MLP 10× under-adapted — see audit & v4). |
-| Stage-2 MongrelKV student, rank 32, uniform LR, from Stage-1 v3 (`268/500`) (v4) | [Runbook](bolt/stage2_student_from_r64_v44bal4_v4.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v4.json) · [v3 Audit](bolt/s2v3_forensics.md) | Pinned to Stage-1 v3 `adapter_final` (`268/500`, `2dbafacb...`); restores `r=32/64`, uniform `lr=5e-5`, `11 KV / 5 text`, `max_abstain_frac=0.0225` (`51/2,400`), `plain_anchor=0.18`, `privileged_clean_support_kl=0.05` (`1,321` candidates). Completed (`231/500` at s120, FA `5.53%`, `GenCap 36/40`, `Unseen OOD 50/50`, `Suite 1 PASS`, `L120 0.1635/0.2074` — weak `0.0078` teacher KL & missing fenced code excerpts; see v4 audit & v5). |
-| Stage-2 MongrelKV student, rank 64 warm continuation, grounded code excerpts (v5) | [Runbook](bolt/stage2_student_from_r64_v44bal4_v5.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v5.json) · [v4 Audit](bolt/s2v4_forensics.md) | Warm continuation (`--init-adapter`, `r=64/128`, `lr=4e-6`) from Stage-1 v3 `adapter_final` (`268/500`). Completed (`s30 = 240/499 [48.10%, FA 3.83% PASS]`, `s60 = 237/500 [47.40%, inv=0, FA 4.47% PASS, L120 0.2077/0.2209, Unseen 50/50]`; missed `GenCap 35/40` via `adapter_final` anchor & synthetic code trigger — see v5 audit & v6). |
-| Stage-2 MongrelKV student, rank 64 warm continuation from GenCap-36/40 `ckpt90`, `4×` clean KL & `1,262` natural code excerpts (v6) | [Runbook](bolt/stage2_student_from_r64_v44bal4_v6.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v6.json) · [v5 Audit](bolt/s2v5_forensics.md) | Warm continuation (`--init-adapter` & `--teacher-adapter` = Stage-1 v3 `checkpoint-90`, `263/500`, `GenCap 36/40` PASS, `e9ed4eef...`), `4×` `privileged_clean_support_kl=0.40`, `3×` conflict upsample, `1,262` natural-question in-place fenced code excerpts (`209` fenced draws), `max_abstain_frac=0.012`, `100` steps (`save=20`). `trial-db check`, parser & CPU replay verified. GPU results pending. |
+| Frozen Base No-RAG (`mem_off`) | [Runbook](bolt/eval_frozen_base_no_rag.md) · [JSON](bolt/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`bolt_base_frozen_no_rag`). |
+| Frozen Base + Text RAG (and zero-shot Q4) | [Runbook](bolt/eval_frozen_base_text_rag.md) · [JSON](bolt/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 41.40%`, `FA 32.55%`, `GC 34/40`, `HP500 0.1616 / 78.4%`; zero-shot Q4 `36.60%`). |
+| `W20_CleanTextRAG_FromBase` reference | [Runbook](bolt/w20_clean_text_rag_from_base.md) · [JSON](bolt/w20_clean_text_rag_from_base.json) | Historical clean-from-base Text-RAG Pareto anchor (`Wu 42.80%`, `FA 1.70%`, `GC 36/40`, `HP500 0.3551 / 66.6%`). |
 
-## [Cascade 3](cascade3/)
-
-| Recipe | Files | Qualification |
+### Stage-1 Plain-Text RAG Teachers (`13`)
+| Recipe | Files | Role / Status |
 | --- | --- | --- |
-| Stage-1 plain-text RAG teacher v1, v44 balanced v4 | [Runbook](cascade3/stage1_text_teacher_v44bal4.md) · [JSON](cascade3/stage1_text_teacher_v44bal4.json) | Fresh from unrotated BF16 base, 100% full-text RAG (`cascade3_s1.py` staged from `cascade3_c2a_s2.py`), 17 refusal prefixes, `max_abstain_frac=0.015` (`5/12/16`), `316` code draws, `2,048` doc tokens. Completed (`183/193/198`, FA `44.5%` — under-trained; see v1 audit & v2). |
-| Stage-1 plain-text RAG teacher v2, v44 balanced v4 | [Runbook](cascade3/stage1_text_teacher_v44bal4_v2.md) · [JSON](cascade3/stage1_text_teacher_v44bal4_v2.json) · [v1 Audit](cascade3/cascade3_s1_v1_forensics.md) | 4× LoRA (`r=32/16`, `8.52M` params), `3e-5/1.2e-5`, `180` steps (`save_steps=45`), 23 refusal prefixes with 1-in-4 capped frequency allocation. Completed (`167/215/221/226`, `raw_fa` crushed `210×` to `0.21%`, `GenCap 37/40` at step 135; remaining gaps: `108` cite-spam loops, `_abs 3/30`, `0/120` fenced code excerpts — see v2 audit & v3). |
-| Stage-1 plain-text RAG teacher v3, v44 balanced v4 | [Runbook](cascade3/stage1_text_teacher_v44bal4_v3.md) · [JSON](cascade3/stage1_text_teacher_v44bal4_v3.json) · [v2 Audit](cascade3/cascade3_s1_v2_forensics.md) | Trailing citation headers (`5,606` trailing + `2,009` `"Memory "` subject, `0` citation-first positives) + forced bare-cite EOS UL (`0.50×0.50`) + single calibrated `prefix_ul` (`0.25×0.50`, zero stacked `hp_brier`/`ref_ul`/`abs_brier`, `max_abstain_frac=0.02`) + in-memory `447` grounded verbatim fenced code excerpts + random `[mem:<id>]` remapping (`seed=516`) + `plain_anchor=0.35`. CPU replay verified. GPU results pending. |
-| C2A W21 anti-refusal v2 | [Runbook](cascade3/c2a_w21_antifa_v2.md) · [JSON](cascade3/c2a_w21_antifa_v2.json) | Historical ckpt90, 236/500. Includes the restart from step 60. |
-| C2B v44 balanced v4 | [Runbook](cascade3/c2b_v44bal4.md) · [JSON](cascade3/c2b_v44bal4.json) | Proposed 90-step run on v44 balanced v4 (`ood288` excluded; chat-only trainer). Audited against recovered `cascade3_c2a_s2.py` (`+5` refusal suffixes, `max_abstain_frac=0.015`, `2,048` doc tokens, `symbol_loss_weight=3.0`, `long_ans_anti_eos=0`, `required_ids` & `fact_spans` fixes). GPU results pending. |
+| `stage1_r64_text_teacher_v44bal3` | [Runbook](bolt/stage1_r64_text_teacher_v44bal3.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3.json) | Stage-1 `r=64` v1 (`v44_balanced_v3`, `238/500`). |
+| `stage1_r64_text_teacher_v44bal3_v2` | [Runbook](bolt/stage1_r64_text_teacher_v44bal3_v2.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal3_v2.json) | Stage-1 `r=64` v2 (restored 8-chunk padding + `abs_cap=0.015`, `260/500`, `GC 37/40`). |
+| `stage1_r64_text_teacher_v44bal4_v3` | [Runbook](bolt/stage1_r64_text_teacher_v44bal4_v3.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal4_v3.json) | Stage-1 `r=64` v3 (`v44_balanced_v4 + ood288`, `final 53.60% [268/500]`, `ckpt90 52.60% [GC 36/40]`). |
+| `stage1_r64_text_teacher_v44bal4_v4` | [Runbook](bolt/stage1_r64_text_teacher_v44bal4_v4.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal4_v4.json) | Stage-1 `r=64` v4 (superseded by v5). |
+| `stage1_r64_text_teacher_v44bal4_v5` | [Runbook](bolt/stage1_r64_text_teacher_v44bal4_v5.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal4_v5.json) | Stage-1 `r=64` v5 (`v44_balanced_v5`, `1,200` fenced blocks). |
+| `stage1_r64_text_teacher_v44bal6_v6` | [Runbook](bolt/stage1_r64_text_teacher_v44bal6_v6.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal6_v6.json) | Stage-1 `r=64` v6 (`v44_balanced_v6`, `1,300` raw unfenced blocks). |
+| **`stage1_r32_text_teacher_v44bal7_v8`** | [Runbook](bolt/stage1_r32_text_teacher_v44bal7_v8.md) · [JSON](bolt/stage1_r32_text_teacher_v44bal7_v8.json) | **#1 Bolt Stage-1 Teacher (`100% v44_balanced_v7`):** `ckpt180 Wu 54.40% (272/500)`, `GC 36/40`, `HP500 0.5719`, zero-shot Q4 `46.20%`. |
+| `stage1_r32_text_teacher_v44bal7_v8base` | [Runbook](bolt/stage1_r32_text_teacher_v44bal7_v8base.md) · [JSON](bolt/stage1_r32_text_teacher_v44bal7_v8base.json) | Pure stock-base anchor A/B (`3× 37/40 GC`, `ckpt180 51.60%` full cert, zero-shot Q4 `44.80%`). |
+| `stage1_r32_text_teacher_v44bal7_v8base_lowfa` | [Runbook](bolt/stage1_r32_text_teacher_v44bal7_v8base_lowfa.md) · [JSON](bolt/stage1_r32_text_teacher_v44bal7_v8base_lowfa.json) | Pure stock-base anchor with `abs_cap=0.015` (`ckpt135 50.00%`, `ckpt180 49.00%`). |
+| `stage1_r64_text_teacher_v44bal7_v8_r64` | [Runbook](bolt/stage1_r64_text_teacher_v44bal7_v8_r64.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal7_v8_r64.json) | 1-variable `r=64/128` clone of `v8` (`ckpt180 52.60%`, beaten by `r=32` `v8` by `+1.80pp`). |
+| `stage1_r64_text_teacher_v44bal7_v8_r64_lowfa` | [Runbook](bolt/stage1_r64_text_teacher_v44bal7_v8_r64_lowfa.md) · [JSON](bolt/stage1_r64_text_teacher_v44bal7_v8_r64_lowfa.json) | Pure stock-base `r=64/128` `abs_cap=0.015` (`ckpt180 47.00%`). |
+| `stage1_r32_text_teacher_v44bal7_v8base135_to_v8anchor` | [Runbook](bolt/stage1_r32_text_teacher_v44bal7_v8base135_to_v8anchor.md) · [JSON](bolt/stage1_r32_text_teacher_v44bal7_v8base135_to_v8anchor.json) | Recipe A warm-start off `v8base/135` (`3/3 GC 37/40`, `ckpt30 RAG 51.20%`, zero-shot Q4 `47.20% [FA 1.06%]`). |
+| `stage1_r32_text_teacher_v44bal7_v8_anchor135` | [Runbook](bolt/stage1_r32_text_teacher_v44bal7_v8_anchor135.md) · [JSON](bolt/stage1_r32_text_teacher_v44bal7_v8_anchor135.json) | Recipe B fresh from base with `v8base/135` plain anchor (`3× 37/40 GC`, `ckpt180 50.40%`). |
 
-## [Qwen4](qwen4/)
-
-| Recipe | Files | Qualification |
+### Stage-2 MongrelKV Students & Direct KV Ablations (`24`)
+| Recipe | Files | Role / Status |
 | --- | --- | --- |
-| Stage-1 plain-text RAG teacher v1, v44 balanced v4 | [Runbook](qwen4/stage1_text_teacher_v44bal4.md) · [JSON](qwen4/stage1_text_teacher_v44bal4.json) · [FA Audit](qwen4/qwen4_fa_forensics.md) | Fresh from BF16 base, 100% plain-text RAG (`QSA Q/K/V/O r=8`, CPU PLE, `layer.mlp` GC, 8 frequency-weighted Qwen4 refusal suffixes covering `87–93%` of FAs, `max_abstain_frac=0.015`, 8-chunk pad). Completed (`281/500` peak at step 50, FA `30.64%`, GC `34/40`; step 100 collapsed to `231/499` via 52 bare citations & `3,367×` vanishing joint UL — see v1 audit & v2). |
-| Stage-1 plain-text RAG teacher v2, v44 balanced v4 | [Runbook](qwen4/stage1_text_teacher_v44bal4_v2.md) · [JSON](qwen4/stage1_text_teacher_v44bal4_v2.json) · [v1 Audit](qwen4/qwen4_s1_v1_forensics.md) | Fresh from BF16 base, `50` steps (`save_steps=10`), trailing citation headers + forced bare-EOS UL + mean per-token suffix UL + `96`-tok plain anchor. Eval live: cured bare cites (`0` across all suites), cleared `GenCap 36/40` & `Locked-120` floors (`eval-50`), `eval-10` `sym=0.2487`; `eval-50` `FA=32.8%` (`97.4%` exact penalized prefixes -> capacity/step limited at `r=8`, `50` steps). |
-| Stage-1 plain-text RAG teacher v3, v44 balanced v4 | [Runbook](qwen4/stage1_text_teacher_v44bal4_v3.md) · [JSON](qwen4/stage1_text_teacher_v44bal4_v3.json) | Scales `v2`'s `bare=0` / `GenCap 36/40` foundation to `4×` capacity (`QSA r=32/64`, `6.88M` params), `lr=4e-5`, `120` steps (`save_steps=30`), `2×` mean per-token refusal UL (`0.80×1.0`, weights `[48,25,18,6,2,1]`), `plain_anchor=0.60×0.75`, plus in-place `447` natural-question fenced code excerpts & random `[mem:<id>]` remapping (`seed=516`). CPU replay + 4L Qwen4 `r=32` gradient probe verified. GPU results pending. |
-| Q1B Batch 10 MHSP K4V8/L35Q8 | [Runbook](qwen4/q1b_mhsp_k4v8_l35q8.md) · [JSON](qwen4/q1b_mhsp_k4v8_l35q8.json) | Historical ckpt50, 287/499 valid, one invalid. Full parity failed. |
+| `stage2_student_from_r64_v44bal3` | [Runbook](bolt/stage2_student_from_r64_v44bal3.md) · [JSON](bolt/stage2_student_from_r64_v44bal3.json) | Stage-2 `r=16` off `v44bal3 ckpt90`. |
+| `stage2_student_from_r64_v44bal4_v3` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v3.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v3.json) | Stage-2 `r=16` v3 (`176/500`, split LR diagnostic). |
+| `stage2_student_from_r64_v44bal4_v4` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v4.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v4.json) · [v3 Audit](bolt/s2v3_forensics.md) | Stage-2 `r=32` v4 (`231/500`, `GC 36/40`, `Unseen 50/50`). |
+| `stage2_student_from_r64_v44bal4_v5` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v5.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v5.json) · [v4 Audit](bolt/s2v4_forensics.md) | Stage-2 `r=64` v5 (`237/500`, `GC 35/40`). |
+| `stage2_student_from_r64_v44bal4_v6` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v6.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v6.json) · [v5 Audit](bolt/s2v5_forensics.md) | Historical `r=64` `50.00%` (`250/500`) full-cert KV champion (`ckpt60`, `GC 36/40`, `Suite 1 13/13`, `HP500 68.2%`). |
+| `stage2_student_from_r64_v44bal4_v7a_control` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v7a_control.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v7a_control.json) | Stage-2 `r=64` v7a control (`HP500 cg=70.0%`). |
+| `stage2_student_from_r64_v44bal4_v7b_bounded_code` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v7b_bounded_code.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v7b_bounded_code.json) | Stage-2 `r=64` v7b bounded code (`ckpt80 48.80%`). |
+| `stage2_student_from_r64_v44bal4_v7c_bounded_code_grounding` | [Runbook](bolt/stage2_student_from_r64_v44bal4_v7c_bounded_code_grounding.md) · [JSON](bolt/stage2_student_from_r64_v44bal4_v7c_bounded_code_grounding.json) | Stage-2 `r=64` v7c bounded code + grounding (`ckpt80 49.00%`). |
+| `stage2_student_from_r64_v44bal6_v8a` | [Runbook](bolt/stage2_student_from_r64_v44bal6_v8a.md) · [JSON](bolt/stage2_student_from_r64_v44bal6_v8a.json) | Stage-2 `r=64` v8a (`v44_balanced_v6`, `ckpt80 48.80%`). |
+| `stage2_student_from_r32_v44bal7_v8b` | [Runbook](bolt/stage2_student_from_r32_v44bal7_v8b.md) · [JSON](bolt/stage2_student_from_r32_v44bal7_v8b.json) | Stage-2 `r=32` v8b (`ckpt20 L120 0.3628/0.3338`, `Wu 46.80%`). |
+| `stage2_student_from_r32_v44bal7_v8c` | [Runbook](bolt/stage2_student_from_r32_v44bal7_v8c.md) · [JSON](bolt/stage2_student_from_r32_v44bal7_v8c.json) | Stage-2 `r=32` v8c (`75/25` KV/text, `abs_cap=0.015`). |
+| `stage2_student_from_r32_v44bal7_v8d` | [Runbook](bolt/stage2_student_from_r32_v44bal7_v8d.md) · [JSON](bolt/stage2_student_from_r32_v44bal7_v8d.json) | Stage-2 `r=32` v8d (`25%` indirect-evidence, `ckpt40 L120 0.3663/0.3168`). |
+| `s2_v8_180_v2` | [Runbook](bolt/s2_v8_180_v2.md) · [JSON](bolt/s2_v8_180_v2.json) | Stage-2 `r=32` off `v8/180` (`ckpt20 49.00%`, `FA 4.04%`, `L120 0.3492/0.3315`, `Unseen 50/50`). |
+| **`s2_v8_180_s2v6cf`** | [Runbook](bolt/s2_v8_180_s2v6cf.md) · [JSON](bolt/s2_v8_180_s2v6cf.json) | **LOCKED BOLT `r=32` 4-BIT KV CHAMPION (`10/10` curve):** `ckpt80 49.80% (249/500, non_abs 50.43%, OOD 50/50, S1 13/13)` & `ckpt40 49.00%` (FULL CERT incl. 3-arm `HP500 Q4 63.8% == BF16 63.8%`). |
+| `s2_v8_180_v2_tkl075` | [Runbook](bolt/s2_v8_180_v2_tkl075.md) · [JSON](bolt/s2_v8_180_v2_tkl075.json) | 1-feature `teacher_kl=0.075` ablation (`ckpt30 ALL-TIME 4-bit KV L120 0.3838/0.3389`, 6-pt Wu `45.8%–47.4%`). |
+| `s2_v8_r64_180_s2v6cf` | [Runbook](bolt/s2_v8_r64_180_s2v6cf.md) · [JSON](bolt/s2_v8_r64_180_s2v6cf.json) | Retired `r=64/128` clone (`ckpt80 46.40%`, beaten `-3.40pp` by `r=32` `s2_v8_180_s2v6cf`). |
+| `s2_v8base_135_v1a` | [Runbook](bolt/s2_v8base_135_v1a.md) · [JSON](bolt/s2_v8base_135_v1a.json) | Stage-2 `r=32` off `v8base/135` (`ckpt60 46.00%`). |
+| `s2_v8base_135_v1b` | [Runbook](bolt/s2_v8base_135_v1b.md) · [JSON](bolt/s2_v8base_135_v1b.json) | Text-RAG polish off `v8base/135` (`final 51.20%`, `GC 37/40`). |
+| `s2_v8base_180_v1` | [Runbook](bolt/s2_v8base_180_v1.md) · [JSON](bolt/s2_v8base_180_v1.json) | Stage-2 `r=32` off `v8base/180`. |
+| `s2_v8base_180_v2` | [Runbook](bolt/s2_v8base_180_v2.md) · [JSON](bolt/s2_v8base_180_v2.json) | Text-RAG synthetic-600 polish (`3/3 GC 37/40`, `ckpt10 52.00%`, `ckpt20 BF16 L120 0.3922/0.3503`, `final Q4 -0.20pp vs BF16`). |
+| `s2_v8base_180_v2_s2v6cf` | [Runbook](bolt/s2_v8base_180_v2_s2v6cf.md) · [JSON](bolt/s2_v8base_180_v2_s2v6cf.json) | Pure-base `37/40 GC` Stage-2 4-bit KV record (`ckpt60 48.20%`, `FA 2.34%`). |
+| `direct_r32_kv70_text30_v44bal3` | [Runbook](bolt/direct_r32_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal3.json) | Zero-teacher direct 4L `fa_5_11_17_23` (`4,032 B/tok`, `ckpt150 47.20%`). |
+| `direct_r32_kv70_text30_v44bal4` | [Runbook](bolt/direct_r32_kv70_text30_v44bal4.md) · [JSON](bolt/direct_r32_kv70_text30_v44bal4.json) | Zero-teacher direct 4L (`v44_balanced_v4`). |
+| `direct_r32_fa5_plus22_kv70_text30_v44bal3` | [Runbook](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.md) · [JSON](bolt/direct_r32_fa5_plus22_kv70_text30_v44bal3.json) | Retired 5L `fa_plus_22` ablation (`HYP-037`, beaten `-13 to -16 Qs` by 4L). |
 
-## Adapting the recipe
+---
+
+## [Qwen4-35B-A3B](qwen4/) (`12` permanent recipes)
+
+### Baselines & Evaluations (`3`)
+| Recipe | Files | Role / Status |
+| --- | --- | --- |
+| Frozen Base No-RAG (`mem_off`) | [Runbook](qwen4/eval_frozen_base_no_rag.md) · [JSON](qwen4/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`qwen4_base_frozen_no_rag`). |
+| Frozen Base + Text RAG | [Runbook](qwen4/eval_frozen_base_text_rag.md) · [JSON](qwen4/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 56.80% [284/500]`, `FA 30.00% FAIL`, `GC 34/40`). |
+| Stage-1 `v7 / ckpt-140` Zero-Shot `MHSP v2` | [Runbook](qwen4/eval_v7_140_mhsp_v2_zeroshot.md) · [JSON](qwen4/eval_v7_140_mhsp_v2_zeroshot.json) | Pre-QAT `mhsp_v2_k4v8_l35q8_rec8` parity (`fp max_diff=0.000000 8/8`), `Locked-120`, and `LME-500` baseline. |
+
+### Stage-1 Teachers & Stage-2 `MHSP v2` Students (`9`)
+| Recipe | Files | Role / Status |
+| --- | --- | --- |
+| `stage1_text_teacher_v44bal4` | [Runbook](qwen4/stage1_text_teacher_v44bal4.md) · [JSON](qwen4/stage1_text_teacher_v44bal4.json) · [FA Audit](qwen4/qwen4_fa_forensics.md) | Stage-1 v1 (`r=8`, `281/500` peak, `FA 30.6%`). |
+| `stage1_text_teacher_v44bal4_v2` | [Runbook](qwen4/stage1_text_teacher_v44bal4_v2.md) · [JSON](qwen4/stage1_text_teacher_v44bal4_v2.json) · [v1 Audit](qwen4/qwen4_s1_v1_forensics.md) | Stage-1 v2 (cured bare citations `0`, `GC 36/40`). |
+| `stage1_text_teacher_v44bal4_v3` | [Runbook](qwen4/stage1_text_teacher_v44bal4_v3.md) · [JSON](qwen4/stage1_text_teacher_v44bal4_v3.json) | Stage-1 v3 (`r=32/64`, FA crushed `4×` to `7.02%`, `GC 38/40`, `L120 0.2816/0.2860`). |
+| `stage1_text_teacher_v44bal5_v4` | [Runbook](qwen4/stage1_text_teacher_v44bal5_v4.md) · [JSON](qwen4/stage1_text_teacher_v44bal5_v4.json) | Stage-1 v4 (`r=64/128`, `FA 5.53%`, `HP500 0.6995 / EM 52.6%`). |
+| `stage1_text_teacher_v44bal6_v5` | [Runbook](qwen4/stage1_text_teacher_v44bal6_v5.md) · [JSON](qwen4/stage1_text_teacher_v44bal6_v5.json) | Stage-1 v5 (`eval-80` ALL-TIME Qwen4 `GenCap 39/40`). |
+| **`stage1_text_teacher_v44bal7_v7`** | [Runbook](qwen4/stage1_text_teacher_v44bal7_v7.md) · [JSON](qwen4/stage1_text_teacher_v44bal7_v7.json) | **#1 Project Stage-1 Teacher (`100% v44_balanced_v7`):** `eval-140 Wu 55.00% (275/500)`, `FA 7.23%`, `GC 37/40` — locked parent for `MHSP v2`. |
+| `stage1_text_teacher_v44bal7_v8` | [Runbook](qwen4/stage1_text_teacher_v44bal7_v8.md) · [JSON](qwen4/stage1_text_teacher_v44bal7_v8.json) | Stage-1 v8 (`eval-140 Wu 54.40%`, ALL-TIME Qwen4 `non_abs 56.81%`, `FA 1.06%`, `L120 0.2791/0.3104`; `eval-160 sym 0.2895`). |
+| **`stage2_mhsp_v2_student_v1`** | [Runbook](qwen4/stage2_mhsp_v2_student_v1.md) · [JSON](qwen4/stage2_mhsp_v2_student_v1.json) | **Active Stage-2 `MHSP v2` Student (`f6f664a1...`):** dual-codec `K4/V8 L35 Q8` + `int8_g32` GDN, `HYP-031` filtered `priv_kl=0.35`, `ckpt10 GC 38/40 PASS`. |
+| `q1b_mhsp_k4v8_l35q8` | [Runbook](qwen4/q1b_mhsp_k4v8_l35q8.md) · [JSON](qwen4/q1b_mhsp_k4v8_l35q8.json) | Historical `Q1B` `MHSP` `ckpt50 57.52% (287/499)` (`Suite 1 0/600` leaks). |
+
+---
+
+## [Cascade 3-30B-A3B](cascade3/) (`16` permanent recipes)
+
+### Baselines & Evaluations (`3`)
+| Recipe | Files | Role / Status |
+| --- | --- | --- |
+| Frozen Base No-RAG (`mem_off`) | [Runbook](cascade3/eval_frozen_base_no_rag.md) · [JSON](cascade3/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`Wu 5.60% [28/500]`, `non_abs 1.28%`, `FA 83.62%`). |
+| Frozen Base + Text RAG | [Runbook](cascade3/eval_frozen_base_text_rag.md) · [JSON](cascade3/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 34.60% [173/500]`, `FA 51.06% FAIL`, `GC 35/40`). |
+| Stage-1 `v9 / adapter_final` Zero-Shot `CHSP` | [Runbook](cascade3/eval_v9_final_chsp_zeroshot.md) · [JSON](cascade3/eval_v9_final_chsp_zeroshot.json) | Pre-QAT `chsp_k8v4_l5k4v8` `Locked-120` & `LME-500` baseline on locked `v9 / adapter_final` (`48.60%` Text-RAG). |
+
+### Stage-1 Teachers & Stage-2 `CHSP` Students (`13`)
+| Recipe | Files | Role / Status |
+| --- | --- | --- |
+| `stage1_text_teacher_v44bal4` | [Runbook](cascade3/stage1_text_teacher_v44bal4.md) · [JSON](cascade3/stage1_text_teacher_v44bal4.json) | Stage-1 v1 (`198/500`, `FA 44.5%`). |
+| `stage1_text_teacher_v44bal4_v2` | [Runbook](cascade3/stage1_text_teacher_v44bal4_v2.md) · [JSON](cascade3/stage1_text_teacher_v44bal4_v2.json) · [v1 Audit](cascade3/cascade3_s1_v1_forensics.md) | Stage-1 v2 (`226/500`, `raw_fa` crushed to `0.21%`, `GC 37/40`). |
+| `stage1_text_teacher_v44bal4_v3` | [Runbook](cascade3/stage1_text_teacher_v44bal4_v3.md) · [JSON](cascade3/stage1_text_teacher_v44bal4_v3.json) · [v2 Audit](cascade3/cascade3_s1_v2_forensics.md) | Stage-1 v3 (trailing citations + bare-EOS UL + `447` code blocks). |
+| `stage1_text_teacher_v44bal4_v4` | [Runbook](cascade3/stage1_text_teacher_v44bal4_v4.md) · [JSON](cascade3/stage1_text_teacher_v44bal4_v4.json) | Stage-1 v4 (pivoted at `ckpt45` to v5). |
+| `stage1_text_teacher_v44bal5_v5` | [Runbook](cascade3/stage1_text_teacher_v44bal5_v5.md) · [JSON](cascade3/stage1_text_teacher_v44bal5_v5.json) | Stage-1 v5 (`#1` historical C3 Wu `49.80%`). |
+| `stage1_text_teacher_v44bal6_v6` | [Runbook](cascade3/stage1_text_teacher_v44bal6_v6.md) · [JSON](cascade3/stage1_text_teacher_v44bal6_v6.json) | Stage-1 v6 (`ckpt135 GC 39/40`, `L120 0.3301/0.2725`). |
+| `stage1_text_teacher_v44bal7_v8` | [Runbook](cascade3/stage1_text_teacher_v44bal7_v8.md) · [JSON](cascade3/stage1_text_teacher_v44bal7_v8.json) | Stage-1 v8 (`100% v44_balanced_v7` clean control, `ckpt45 43.60%`, `GC 38/40`). |
+| **`stage1_text_teacher_v44bal7_v9`** | [Runbook](cascade3/stage1_text_teacher_v44bal7_v9.md) · [JSON](cascade3/stage1_text_teacher_v44bal7_v9.json) | **#1 `v7`-era Cascade 3 Teacher (`final 48.60% [243/500]`, ALL-TIME C3 `non_abs 50.43%`, `FA 2.34%`, `GC 37/40`, `L120 0.3400/0.2894` peaks)** — locked parent for Stage-2 `CHSP`. |
+| `stage1_text_teacher_v44bal7_v10` | [Runbook](cascade3/stage1_text_teacher_v44bal7_v10.md) · [JSON](cascade3/stage1_text_teacher_v44bal7_v10.json) | Stage-1 v10 (`0` fences, `ckpt135 GC 39/40 + Wu 46.60%`, `final L120 0.3362/0.2795 + Wu 43.20%`). |
+| `stage1_text_teacher_v44bal7_v11` | [Runbook](cascade3/stage1_text_teacher_v44bal7_v11.md) · [JSON](cascade3/stage1_text_teacher_v44bal7_v11.json) | Stage-1 v11 (`ckpt45 Wu 45.40% [GC 36/40]`, `ckpt90 Wu 43.40% [GC 37/40, L120 0.2718/0.2489]`). |
+| **`stage2_chsp_student_v1`** | [Runbook](cascade3/stage2_chsp_student_v1.md) · [JSON](cascade3/stage2_chsp_student_v1.json) | **Stage-2 `CHSP` Student v1 (`65a05c83...`):** `chsp_k8v4_l5k4v8`, `HYP-014` Brier + `priv_kl=0.35`, `60` steps, 96GB G4 OOM-proof. |
+| `c2a_w21_antifa_v2` | [Runbook](cascade3/c2a_w21_antifa_v2.md) · [JSON](cascade3/c2a_w21_antifa_v2.json) | Historical `C2A` `CHSP` `ckpt90 47.20% (236/500)`. |
+| `c2b_v44bal4` | [Runbook](cascade3/c2b_v44bal4.md) · [JSON](cascade3/c2b_v44bal4.json) | Historical `C2B` `CHSP` recipe (`v44_balanced_v4`). |
+
+---
+
+## Adapting the Recipe
 
 Use the matching runbook and JSON together. Stage the specified code, tokenizer, models and data under a fresh worker root. Check input hashes and preserve the seed, saved answers and evaluation protocol. Keep machine paths, credentials and run artifacts outside the repository. Historical scores do not imply promotion.
 
-Bolt uses full commands in `bolt_argv`. Run the preparation blocks first, including `$OOD` for MongrelKV students and `$PAIRS` for Stage-2. Start fresh on unrotated BF16 weights. Full language LoRA covers attention and MLP projections. The scope selects controller layers.
-
-Cascade and Qwen use ordered script and argument arrays in `commands`. Expand variables within each element and prepend `python -u`. Follow the runbook for environment, restart boundaries and certification. Use the named warm-start adapters. The specialized worker scripts are separate from the generic family presets in `train_approach1_lora.py`.
-
-| Family | Adapter and runtime |
+| Family | Adapter and Runtime |
 | --- | --- |
-| Cascade 3 | The generic preset trains attention only. C2A and C2B also train Mamba-2 in_proj LoRA. Disable thinking and omit reasoning effort. |
-| Qwen4 | Train QSA Q/K/V/O only. Freeze experts, router, indexer, GDN and CPU-offloaded PLE embeddings. Force reasoning effort off. |
+| **Bolt E4B** | `bolt_argv` uses full CLI commands on unrotated BF16 weights (`4,032 B/tok` 4L `fa_5_11_17_23`, `l23q8_restq4`). |
+| **Qwen4-35B-A3B** | Train QSA `Q/K/V/O` only (`10L`). Freeze experts, router, indexer, GDN, and CPU-offloaded PLE embeddings. Force `enable_thinking=false` and `reasoning_effort=none`. |
+| **Cascade 3-30B-A3B** | Train `6` Attention layers (`r=64/128`) + `23` Mamba-2 `in_proj` (`r=16/32`) with `23` MoE + `mamba2_chunk_scan` checkpointing. Disable thinking (`EOS=11`). |

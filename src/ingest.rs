@@ -1415,7 +1415,7 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 let tier = if is_comm {
                     "commercial_clean"
                 } else {
-                    "research_only_squad2"
+                    "research_only"
                 };
                 if !overlay.has_run(&run_id) {
                     let run = RunRecord {
@@ -1603,17 +1603,17 @@ pub async fn ingest_nebius_snapshot_with_policy(
                 .unwrap_or_else(|| "unknown".into());
             let tier = match rec.get("commercial_clean").and_then(|v| v.as_bool()) {
                 Some(true) => "commercial_clean",
-                Some(false) => "research_only_squad2",
+                Some(false) => "research_only",
                 None => json_str(rec, &["license_tier"])
                     .as_deref()
                     .map(|s| {
                         if s == "commercial_clean" {
                             "commercial_clean"
                         } else {
-                            "research_only_squad2"
+                            "research_only"
                         }
                     })
-                    .unwrap_or("research_only_squad2"),
+                    .unwrap_or("research_only"),
             };
             let init_anchor = json_str(rec, &["init_anchor"]).unwrap_or_default();
             let (parent_run_id, parent_ckpt_id) = match init_anchor.as_str() {
@@ -2572,7 +2572,7 @@ fn build_run_from_nebius_host(
 ) -> Result<RunRecord> {
     let tier = license_tier.map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| {
         TrialDbError::Validation(format!(
-            "host-keyed nebius snapshot for '{run_id}' requires explicit license_tier ('commercial_clean' or 'research_only_squad2'); refusing to default to commercial_clean"
+            "host-keyed nebius snapshot for '{run_id}' requires explicit license_tier ('commercial_clean' or 'research_only'); refusing to default to commercial_clean"
         ))
     })?;
     let global_only = ts

@@ -9,7 +9,8 @@
 /imports/*
 !/imports/.gitkeep
 
-# OS / editor artifacts
+# OS / editor / linter artifacts
 .DS_Store
 *.swp
 *.tmp
+.ruff_cache/

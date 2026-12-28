@@ -6,7 +6,7 @@ Train a fresh rank-64 LoRA on saved ground-truth answers. Use the original unrot
 
 Run the Bash blocks in order in one shell. Export `ROOT` as the worker root with Mindfall at `$ROOT/mindfall` (revision `70fc3fb090145755c9c881dc0f1d63a71aac046c`), the original model in `models/bolt_e4b_bf16`, W21's dense retriever in `ckpts/p2_retriever` and the data tree below. Activate the Mindfall CUDA BF16 environment with PEFT and Gemma 4 support. Make the HF judge available locally or through the HF cache.
 
-The commercial-clean, codex-PASS main file has 6,012 rows, 72.02% multi-cite and 359 hard abstentions. The audit reports zero SQuAD, PII or evaluation overlap. The 240 conflict rows have zero stale answers and zero ties. The last two training hashes match Run B and W21. Hash the stored bytes before decompression. The fifth file is evaluation only.
+The commercial-clean, codex-PASS main file has 6,012 rows, 72.02% multi-cite and 359 hard abstentions. The audit reports zero CC-BY-SA, PII or evaluation overlap. The 240 conflict rows have zero stale answers and zero ties. The last two training hashes match Run B and W21. Hash the stored bytes before decompression. The fifth file is evaluation only.
 
 ```bash
 set -euo pipefail

@@ -975,7 +975,7 @@ impl PanelExportReport {
             self.model_family
         ));
         out.push_str(&format!(
-            "- **Registry Coverage:** `{}` runs (`{}` `commercial_clean`, `{}` `research_only_squad2`), `{}` checkpoints, `{}` failure traces, `{}` retired rules\n\n",
+            "- **Registry Coverage:** `{}` runs (`{}` `commercial_clean`, `{}` `research_only`), `{}` checkpoints, `{}` failure traces, `{}` retired rules\n\n",
             self.total_runs,
             self.commercial_clean_runs,
             self.research_only_runs,
@@ -1297,7 +1297,7 @@ impl LeaderboardExport {
             self.slug, self.slug
         ));
         out.push_str(&format!(
-            "- **Counts:** `{}` runs (`{}` `commercial_clean`, `{}` `research_only_squad2`), `{}` checkpoints, `{}` failure traces, `{}` active retired-hypothesis guards\n\n",
+            "- **Counts:** `{}` runs (`{}` `commercial_clean`, `{}` `research_only`), `{}` checkpoints, `{}` failure traces, `{}` active retired-hypothesis guards\n\n",
             self.total_runs,
             self.commercial_clean_runs,
             self.research_only_runs,
@@ -1377,7 +1377,7 @@ impl LeaderboardExport {
         out.push('\n');
 
         if !research_rows.is_empty() {
-            out.push_str("## Quarantined Research-Only Checkpoints (`research_only_squad2`)\n\n");
+            out.push_str("## Quarantined Research-Only Checkpoints (`research_only`)\n\n");
             out.push_str(
                 "| Checkpoint | Run | Step | Wu25 | FA | GenCap | L120 Sym | HP100 F1 |\n",
             );

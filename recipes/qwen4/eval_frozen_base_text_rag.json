@@ -1,0 +1,112 @@
+{
+  "id": "eval_frozen_base_text_rag",
+  "family": "qwen4",
+  "model": "qwen4_35b",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "stage": "eval_only",
+  "status": "baseline",
+  "run_id": "qwen4_base_frozen",
+  "ckpt_id": "qwen4_base_frozen_text_rag",
+  "license_tier": "commercial_clean",
+  "adapter": null,
+  "arm": "prompt_text_rag",
+  "dtype": "bfloat16",
+  "enable_thinking": false,
+  "reasoning_effort": "none",
+  "fla_gdn_enabled": true,
+  "mindfall_revision": "260f1e24fc68ee349cb200ad68429742ab2fd59b",
+  "source_sha256": {
+    "suite.py": "57733d67fa9d5b5f00f78602e727c36b82c43b4d986c5572138644baa60392fc",
+    "eval_longmemeval_s.py": "2b8c5f25af7a2f736382299916d4d3188b5c14c1f3125a8d63b37794c3383238",
+    "eval_general_capability.py": "37e4fca4e7f4a5e255dab8e54911aad058c9a22ddd217211564f03352e83003d",
+    "memory_protocol.py": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97"
+  },
+  "commands": {
+    "gencap": [
+      "$RUN/suite.py",
+      "--family",
+      "qwen4",
+      "--benchmark",
+      "gencap",
+      "--model-path",
+      "$MODEL",
+      "--arms",
+      "prompt_text_rag",
+      "--output-dir",
+      "$EVAL/gencap",
+      "--max-new-tokens",
+      "192"
+    ],
+    "longmemeval": [
+      "$RUN/suite.py",
+      "--family",
+      "qwen4",
+      "--benchmark",
+      "longmemeval",
+      "--model-path",
+      "$MODEL",
+      "--arms",
+      "prompt_text_rag",
+      "--output-dir",
+      "$EVAL/lme",
+      "--retriever-dir",
+      "$RETRIEVER",
+      "--top-k",
+      "8",
+      "--max-doc-tokens",
+      "2048",
+      "--max-new-tokens",
+      "128",
+      "--max-examples",
+      "500"
+    ],
+    "judge": [
+      "$MINDFALL_TRAIN/eval_longmemeval_s.py",
+      "--dataset-path",
+      "$LME_JSON",
+      "--judge-predictions",
+      "$EVAL/lme/longmemeval_s_traces.jsonl",
+      "--judge-backend",
+      "hf",
+      "--judge-model",
+      "Qwen/Qwen2.5-14B-Instruct",
+      "--judge-arms",
+      "prompt_text_rag",
+      "--judge-baseline-arm",
+      "prompt_text_rag",
+      "--bf16",
+      "--output-dir",
+      "$EVAL/judge"
+    ]
+  },
+  "recorded_results": {
+    "gencap": "34/40 (85.0%: coding 10/10, cs 10/10, math 8/10, instr 6/10)",
+    "wu25_prompt_text_rag": {
+      "n": 500,
+      "n_valid": 500,
+      "inv": 0,
+      "overall": 0.568,
+      "non_abs": 0.5532,
+      "abs": 0.8,
+      "fa": 0.3,
+      "avg_words": 58.29
+    }
+  },
+  "trial_db_knobs": {
+    "stage": "eval_only",
+    "license_tier": "commercial_clean",
+    "lora_scope": "none",
+    "lora_r": 0,
+    "freeze_mlp_lora": false,
+    "merge_init": false,
+    "oscar": false,
+    "lr": 0.0,
+    "steps": 0,
+    "dataset_mix": "none",
+    "extra_flags": {
+      "eval_arm": "prompt_text_rag",
+      "zero_adapter": true
+    }
+  },
+  "notes": "End-Game Matrix Frozen Base + Text RAG (0 adapter) baseline for Qwen4-35B-A3B: Wu 56.80% (284/500, inv=0, non_abs 55.32%, _abs 24/30, FA 30.00% FAIL, avg_w 58.29), GenCap-192 34/40."
+}

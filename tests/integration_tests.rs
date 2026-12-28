@@ -276,7 +276,7 @@ async fn prelaunch_dedup_microsweep_and_retired_hypothesis_guards() {
         priv_kl: Some(6.0),
         same_rag_kl: Some(0.50),
         abs_cap: Some(0.20),
-        dataset_mix: Some("v4_sft+syn_tms+squad_v2".into()),
+        dataset_mix: Some("v4_sft+syn_tms+cc_by_sa_dataset".into()),
         dataset_sha256: Some("deadbeef".into()),
         extra_flags: serde_json::Map::new(),
     };
@@ -1035,7 +1035,7 @@ fn cli_binary_enforces_fail_closed_exit_codes_and_runs_sql() {
             "--model",
             "bolt_e4b",
             "--knobs-json",
-            r#"{"stage":"stage1","license_tier":"commercial_clean","dataset_mix":"v4_sft+squad_v2","lr":2.5e-5,"steps":20}"#,
+            r#"{"stage":"stage1","license_tier":"commercial_clean","dataset_mix":"v4_sft+cc_by_sa_dataset","lr":2.5e-5,"steps":20}"#,
         ])
         .output()
         .unwrap();
@@ -1590,7 +1590,7 @@ async fn audit_r2_p0_and_p1_regressions() {
             "stage": "stage1",
             "parent_run_id": "bolt_b8_gold_e_vm9",
             "license_tier": "commercial_clean",
-            "dataset_mix": "b10_pure_clean_no_squad_text",
+            "dataset_mix": "b10_pure_clean_no_noncomm_text",
             "lr": 2.5e-5,
             "steps": 20
         }"#,
@@ -1892,7 +1892,7 @@ async fn verifier_round3_write_path_sync_and_lineage_regressions() {
     assert!((ax4.wu25_overall.unwrap() - 0.396).abs() < 1e-6);
     assert!((ax4.hp100_words.unwrap() - 12.3).abs() < 1e-6);
 
-    // Subsequent `trial-db check` MUST still block commercial_clean child of research_only_squad2!
+    // Subsequent `trial-db check` MUST still block commercial_clean child of research_only!
     let chk = Command::new(bin)
         .args([
             "--db-dir",
@@ -1946,7 +1946,7 @@ async fn verifier_round3_write_path_sync_and_lineage_regressions() {
     std::fs::write(
         &poison_child,
         r#"{
-            "run_id": "poison_commercial_from_squad2",
+            "run_id": "poison_commercial_from_research_only",
             "created_at": "2026-12-27T05:00:00Z",
             "model_family": "bolt_e4b",
             "git_sha": "aaeeadb",
@@ -1975,17 +1975,17 @@ async fn verifier_round3_write_path_sync_and_lineage_regressions() {
         .unwrap();
     assert!(
         !bad_child.status.success(),
-        "ingest --run-json MUST reject commercial_clean child of research_only_squad2 parent"
+        "ingest --run-json MUST reject commercial_clean child of research_only parent"
     );
 
-    // Downgrading bolt_b6_vm6_parent (which has commercial_clean descendants!) to research_only_squad2 MUST fail closed!
+    // Downgrading bolt_b6_vm6_parent (which has commercial_clean descendants!) to research_only MUST fail closed!
     let runs_before: Vec<RunRecord> = read_jsonl(&led_copy.join(RUNS_LEDGER)).unwrap();
     let mut downgraded_parent = runs_before
         .iter()
         .find(|r| r.run_id == "bolt_b6_vm6_parent")
         .unwrap()
         .clone();
-    downgraded_parent.license_tier = "research_only_squad2".into();
+    downgraded_parent.license_tier = "research_only".into();
     let downgrade_path = dir.path().join("downgrade_parent.json");
     std::fs::write(
         &downgrade_path,
@@ -2021,7 +2021,7 @@ async fn verifier_round3_write_path_sync_and_lineage_regressions() {
             "gpu_host": "blackwell-g4-1",
             "stage": "stage1",
             "parent_run_id": "self_cycle_run",
-            "license_tier": "research_only_squad2",
+            "license_tier": "research_only",
             "cli_flags_json": "{}",
             "status": "completed",
             "notes": "Self cycle"
@@ -2168,16 +2168,16 @@ async fn audit_r3_p0_and_p1_regressions() {
     );
 
     // [P0-C] Shared commercial provenance guard:
-    //   1) `upsert_run` rejects `squad` dataset_mix AND `teacher_adapter` pointing to research_only_squad2
+    //   1) `upsert_run` rejects `cc_by_sa` dataset_mix AND `teacher_adapter` pointing to research_only
     //   2) `check_candidate` rejects UNKNOWN `parent_run_id` under `commercial_clean`!
     let store = RegistryStore::open_for_write(&write_sql_db, &led_copy)
         .await
         .unwrap();
-    let squad_run_path = dir.path().join("squad_comm.json");
+    let noncomm_run_path = dir.path().join("noncomm_run.json");
     std::fs::write(
-        &squad_run_path,
+        &noncomm_run_path,
         r#"{
-            "run_id": "poison_squad_dataset_mix",
+            "run_id": "poison_cc_by_sa_dataset_mix",
             "created_at": "2026-12-27T06:00:00Z",
             "model_family": "bolt_e4b",
             "git_sha": "aaeeadb",
@@ -2185,7 +2185,7 @@ async fn audit_r3_p0_and_p1_regressions() {
             "stage": "stage1",
             "parent_run_id": "bolt_b6_vm6_parent",
             "license_tier": "commercial_clean",
-            "dataset_mix": "b10_clean+squad_v2",
+            "dataset_mix": "b10_clean+cc_by_sa_dataset",
             "cli_flags_json": "{}",
             "status": "completed",
             "notes": "Should fail HYP-001 on upsert_run"
@@ -2193,8 +2193,8 @@ async fn audit_r3_p0_and_p1_regressions() {
     )
     .unwrap();
     assert!(
-        ingest_runs_json(&store, &squad_run_path).is_err(),
-        "upsert_run MUST fail closed on squad dataset_mix under commercial_clean"
+        ingest_runs_json(&store, &noncomm_run_path).is_err(),
+        "upsert_run MUST fail closed on cc_by_sa dataset_mix under commercial_clean"
     );
 
     let unknown_parent_cand = KnobsSpec::parse_json(

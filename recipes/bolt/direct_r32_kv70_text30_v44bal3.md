@@ -62,7 +62,7 @@ mkdir "$OUT"
 
 ## Prepare the raw QA rows
 
-The audited 6,012 rows include 2,698 W21 examples. Only 299 answerable and 299 refusal rows carry the near-miss twin labels. The other 2,100 W21 rows cover aggregation, temporal reasoning, preference and updates. The main file also includes 3,040 personal rows and cleaned archival, SWE and git data. It has 359 hard abstentions, 72.02% multi-cite and zero reported SQuAD, PII or evaluation overlap. The 240 conflict v2 rows have zero stale answers or ties. Do not inject a separate W21 stream.
+The audited 6,012 rows include 2,698 W21 examples. Only 299 answerable and 299 refusal rows carry the near-miss twin labels. The other 2,100 W21 rows cover aggregation, temporal reasoning, preference and updates. The main file also includes 3,040 personal rows and cleaned archival, SWE and git data. It has 359 hard abstentions, 72.02% multi-cite and zero reported CC-BY-SA, PII or evaluation overlap. The 240 conflict v2 rows have zero stale answers or ties. Do not inject a separate W21 stream.
 
 The 4,800 v5 train rows use `same_dist`. The bank varies four standard templates across config, API, policy and prior examples. There is no trainer flag for OOD template augmentation. The CF loader validates train eligibility and joins bank documents, then drops forbidden values and emits chat rows. **CF unlikelihood would fire zero times on those rows.**
 

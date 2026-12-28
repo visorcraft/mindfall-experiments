@@ -1,10 +1,10 @@
 # Qwen4-35B-A3B Stage 1 text teacher v7
 
-[`qwen4_stage1_text_teacher_v44bal7_v7`](stage1_text_teacher_v44bal7_v7.json) is the **100% `v44_balanced_v7` A/B control** for [Qwen4 v6](stage1_text_teacher_v44bal7_v6.md). The only experimental change is the training mix. Compare corresponding checkpoints to measure the combined effect of removing TimeQA and NoMIRACL. This comparison cannot separate their individual effects.
+[`qwen4_stage1_text_teacher_v44bal7_v7`](stage1_text_teacher_v44bal7_v7.json) is the **100% native `v44_balanced_v7`** Stage-1 plain-text RAG teacher.
 
 ## Dataset
 
-The inputs under `data/v44_balanced_v7` match [Bolt v8](../bolt/stage1_r32_text_teacher_v44bal7_v8.md). TimeQA and NoMIRACL each contribute zero rows.
+The inputs under `data/v44_balanced_v7` match [Bolt v8](../bolt/stage1_r32_text_teacher_v44bal7_v8.md) (100% native `v44_balanced_v7`).
 
 | Input | Rows | Copies | Total |
 |---|---:|---:|---:|

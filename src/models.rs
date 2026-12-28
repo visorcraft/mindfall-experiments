@@ -9,7 +9,7 @@ pub const MAX_SNIPPET_CHARS: usize = 240;
 
 pub const VALID_MODEL_FAMILIES: &[&str] = &["bolt_e4b", "qwen4_35b", "cascade3_30b"];
 pub const VALID_STAGES: &[&str] = &["stage1", "stage2_dpo", "eval_only"];
-pub const VALID_LICENSE_TIERS: &[&str] = &["commercial_clean", "research_only_squad2"];
+pub const VALID_LICENSE_TIERS: &[&str] = &["commercial_clean", "research_only"];
 
 /// Canonical per-model partitions `(slug, canonical_model_family)`.
 pub const MODEL_PARTITIONS: &[(&str, &str)] = &[
@@ -1467,11 +1467,11 @@ fn validate_opt_unit_f64(ctx: &str, field: &str, val: Option<f64>) -> Result<()>
 ///
 /// When `license_tier == "commercial_clean"`, returns a non-empty list of violation
 /// descriptions if:
-/// 1. `dataset_mix` references `squad` or `cc_by_sa`,
+/// 1. `dataset_mix` references a `cc_by_sa` / `sharealike` / `non_commercial` dataset,
 /// 2. `parent_run_id` (or any transitive ancestor) is missing/unknown OR has
 ///    `license_tier != "commercial_clean"`, OR
 /// 3. `extra_flags.{teacher_adapter,init_adapter}` references a non-commercial run
-///    or a `squad`/`cc_by_sa` artifact.
+///    or a `cc_by_sa` / `sharealike` / `non_commercial` artifact.
 pub fn validate_commercial_provenance(
     self_run_id: Option<&str>,
     license_tier: &str,
@@ -1486,9 +1486,13 @@ pub fn validate_commercial_provenance(
     let mut violations = Vec::new();
 
     let mix_lower = dataset_mix.unwrap_or("").to_ascii_lowercase();
-    if mix_lower.contains("squad") || mix_lower.contains("cc_by_sa") {
+    if mix_lower.contains("cc_by_sa")
+        || mix_lower.contains("cc-by-sa")
+        || mix_lower.contains("sharealike")
+        || mix_lower.contains("non_commercial")
+    {
         violations.push(format!(
-            "dataset_mix='{mix_lower}' contains squad/CC-BY-SA under license_tier='commercial_clean'"
+            "dataset_mix='{mix_lower}' contains non-commercial / CC-BY-SA third-party dataset under license_tier='commercial_clean'"
         ));
     }
 
@@ -1528,7 +1532,11 @@ pub fn validate_commercial_provenance(
     for adapter_key in ["teacher_adapter", "init_adapter"] {
         if let Some(adapter_ref) = extra_opt_str(extra_flags, adapter_key) {
             let lower = adapter_ref.to_ascii_lowercase();
-            if lower.contains("squad") || lower.contains("cc_by_sa") {
+            if lower.contains("cc_by_sa")
+                || lower.contains("cc-by-sa")
+                || lower.contains("sharealike")
+                || lower.contains("non_commercial")
+            {
                 violations.push(format!(
                     "commercial_clean run references non-commercial {adapter_key}='{adapter_ref}'"
                 ));
