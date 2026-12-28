@@ -8,7 +8,7 @@ An open empirical experiment registry for **Mindfall** and **MongrelKV** (`MKKV`
 
 All model families follow the standardized two-stage **Stage-1 Plain-Text Teacher → Forensic Audit → Versioned Recipe → Matched Stage-2 Compressed-State Student → Full Certification** workflow documented in [Standard Champion Training Process Flow](recipes/README.md#standard-champion-training-process-flow).
 
-See the [recipe index](recipes/README.md) and per-model recipe directories (37 permanent recipes total; see also [Bolt & Qwen4 Champion Forensics](recipes/champion_forensics.md)):
+See the [recipe index](recipes/README.md) and per-model recipe directories (39 permanent recipes total; see also [Bolt & Qwen4 Champion Forensics](recipes/champion_forensics.md)):
 - **Nemotron-3.5-Bolt-E4B (`recipes/bolt/`):**
   - [Stage-1 `r=64` plain-text RAG teacher (`v44_balanced_v3`)](recipes/bolt/stage1_r64_text_teacher_v44bal3.md) ([JSON](recipes/bolt/stage1_r64_text_teacher_v44bal3.json))
   - [Stage-1 `r=64` plain-text RAG teacher v2 (`v44_balanced_v3`, 8-chunk distractor padding + `abs_cap=0.015`)](recipes/bolt/stage1_r64_text_teacher_v44bal3_v2.md) ([JSON](recipes/bolt/stage1_r64_text_teacher_v44bal3_v2.json))
@@ -39,6 +39,7 @@ See the [recipe index](recipes/README.md) and per-model recipe directories (37 p
   - [Stage-1 plain-text RAG teacher v5 (`v44_balanced_v5`, `attn r=64/128`, `mamba r=16/32`, `576` unique code blocks — **#1 C3 Wu25 `49.80%`**)](recipes/cascade3/stage1_text_teacher_v44bal5_v5.md) ([JSON](recipes/cascade3/stage1_text_teacher_v44bal5_v5.json))
   - [Stage-1 plain-text RAG teacher v6 (`v44_balanced_v6`, `225` steps, `1,300` raw blocks — **#1 C3 Locked-120 `0.3301/0.2725` & GenCap `39/40`**)](recipes/cascade3/stage1_text_teacher_v44bal6_v6.md) ([JSON](recipes/cascade3/stage1_text_teacher_v44bal6_v6.json))
   - [Stage-1 plain-text RAG teacher v7 (`70% v44_balanced_v7 / 15% TimeQA / 15% NoMIRACL`, `attn lr=2.6e-5`, `mamba lr=1e-5`, `225` steps, `1,400/1,400` verbatim blocks)](recipes/cascade3/stage1_text_teacher_v44bal7_v7.md) ([JSON](recipes/cascade3/stage1_text_teacher_v44bal7_v7.json))
+  - [Stage-1 plain-text RAG teacher v8 (`100% v44_balanced_v7` clean A/B control — zero TimeQA/NoMIRACL, matched `2.78%` abstentions)](recipes/cascade3/stage1_text_teacher_v44bal7_v8.md) ([JSON](recipes/cascade3/stage1_text_teacher_v44bal7_v8.json))
   - [`C2A` `CHSP v2` anti-FA v2 provenance (`ckpt90` `47.20%`)](recipes/cascade3/c2a_w21_antifa_v2.md) ([JSON](recipes/cascade3/c2a_w21_antifa_v2.json))
   - [`C2B` `CHSP v2` on `v44_balanced_v4 + multidoc_conflict_sft_v2`](recipes/cascade3/c2b_v44bal4.md) ([JSON](recipes/cascade3/c2b_v44bal4.json))
 - **Qwen4-35B-A3B (`recipes/qwen4/`):**
@@ -48,6 +49,7 @@ See the [recipe index](recipes/README.md) and per-model recipe directories (37 p
   - [Stage-1 plain-text RAG teacher v4 (`v44_balanced_v5`, `QSA r=64/128`, `bare_eos_prob=1.0`, `15` prefixes — **FA `5.53%`, non_abs `56.60%`, HP500 `0.6995`**)](recipes/qwen4/stage1_text_teacher_v44bal5_v4.md) ([JSON](recipes/qwen4/stage1_text_teacher_v44bal5_v4.json))
   - [Stage-1 plain-text RAG teacher v5 (`v44_balanced_v6`, `QSA r=64/128`, `lr=2e-5`, `save=20`, `1,300` raw blocks — **#1 Qwen4 GenCap `39/40`**)](recipes/qwen4/stage1_text_teacher_v44bal6_v5.md) ([JSON](recipes/qwen4/stage1_text_teacher_v44bal6_v5.json))
   - [Stage-1 plain-text RAG teacher v6 (`70% v44_balanced_v7 / 15% TimeQA / 15% NoMIRACL`, `QSA r=64/128`, `lr=2e-5`, `160` steps, `1,400/1,400` verbatim blocks)](recipes/qwen4/stage1_text_teacher_v44bal7_v6.md) ([JSON](recipes/qwen4/stage1_text_teacher_v44bal7_v6.json))
+  - [Stage-1 plain-text RAG teacher v7 (`100% v44_balanced_v7` clean A/B control — zero TimeQA/NoMIRACL, `8,651` post-cap, `259` abstentions)](recipes/qwen4/stage1_text_teacher_v44bal7_v7.md) ([JSON](recipes/qwen4/stage1_text_teacher_v44bal7_v7.json))
   - [`Q1B` `MHSP K4V8/L35Q8` champion provenance (`ckpt50` `57.52%`)](recipes/qwen4/q1b_mhsp_k4v8_l35q8.md) ([JSON](recipes/qwen4/q1b_mhsp_k4v8_l35q8.json))
 
 ## Per-Model MongrelDB Databases & Leaderboards
