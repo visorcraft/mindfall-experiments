@@ -1,5 +1,17 @@
 # Zero-teacher direct MongrelKV on v44 balanced v3
 
+> **Empirical Verdict (`4L > 5L`, `HYP-037`):** This 4-layer `fa_5_11_17_23` (`4,032 B/tok`) recipe outperformed its matched 5-layer `fa_plus_22` (`5,184 B/tok`, `+28.6%` KV size) sibling by **`+16 Qs` at `ckpt120`** (`234` vs `218/500`) and **`+13 Qs` at `ckpt150`** (`236` vs `223/500`) on official `Wu 2025` (`500/500, inv=0`). Adding 512-token SWA layer 22 helped short-range local copying (`+0.0473` `Locked-120` `sym_f1`, `+1` `GenCap`, lower FA) but hurt 2,048-token multi-session retrieval where Q4-quantized sliding-window keys add local noise without full-context range. **Keep 4-layer `fa_5_11_17_23` (`L23 Q8 + L5/11/17 Q4`, `4,032 B/tok`) as the Bolt champion scope** (since proven up to `248/500`, `FA 4.04%`, `Locked-120 0.2625/0.2475` on `s2v6 ckpt80`). See [direct_r32_fa5_plus22_kv70_text30_v44bal3.md](direct_r32_fa5_plus22_kv70_text30_v44bal3.md) for the sibling recipe.
+
+## Paired 4-Layer (`fa_5_11_17_23`) vs 5-Layer (`fa_plus_22`) Results
+
+| Scope (KV Page Size) | Checkpoint | Wu 2025 (`500/500, inv=0`) | `non_abs` | `_abs` (`30`) | FA (`470`) | `GenCap 192` | Canonical `Locked-120` (`sym / ans / abs`) | Extra Cert |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt90` | `45.20% (226/500)` | `44.04%` | `63.33% (19/30)` | `13.19%` | `35/40` | `0.1490 / 0.1876 / 0.9833` | HP500 `0.1977`, Unseen OOD PASS |
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt120` | **`46.80% (234/500)`** | **`46.60%`** | `50.00% (15/30)` | `10.43%` | `35/40` | `0.1377 / 0.1967 / 0.9667` | HP500 `0.2402`, Unseen OOD PASS |
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt150` | **`47.20% (236/500)`** | **`46.38%`** | `60.00% (18/30)` | `12.34%` | `35/40` | `0.1192 / 0.2037 / 0.9667` | HP500 `0.2483`, Suite 1 PASS (`arm2/3/4`), Unseen OOD PASS |
+| **5L `fa_plus_22` (`5,184 B/tok`, `+28.6%`)** | `ckpt120` | `43.60% (218/500)` (`-16 Qs`) | `43.40%` | `46.67% (14/30)` | `8.51%` | `36/40` (`+1`) | — | — |
+| **5L `fa_plus_22` (`5,184 B/tok`, `+28.6%`)** | `ckpt150` | `44.60% (223/500)` (`-13 Qs`) | `44.68%` | `43.33% (13/30)` | `7.23%` | `36/40` (`+1`) | `0.1665 / 0.2081 / 0.9833` (`+0.0473 / +0.0044`) | — |
+
 Train a fresh rank-32 Bolt E4B student on saved answers. Use the original unrotated `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. Omit `--init-adapter`, `--teacher-adapter` and p10b distillation. Only the retention anchors use the frozen base. See the [machine recipe](direct_r32_kv70_text30_v44bal3.json).
 
 **KV70/text30 is the target. The executable split is 68.75% KV and 31.25% text.** The pinned trainer rejects `--text-rag-mix-ratio 0.30` because 0.30 × 16 = 4.8 must be an integer. The nearest supported ratio is 0.3125. Exact 70/30 at accumulation 16 would require a trainer change to vary counts across updates. This recipe keeps the trainer unchanged.

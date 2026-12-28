@@ -1,5 +1,19 @@
 # Five-layer zero-teacher direct MongrelKV on v44 balanced v3
 
+> **Empirical Verdict (`HYP-037` — RETIRED SCOPE):** Mixed tradeoff, net worse on long-horizon memory (**-13 to -16 Wu 2025 questions**) for **+28.6% larger KV pages** (`5,184` vs `4,032 B/tok`). Layer 22 is a 512-token sliding-window donor: it helped short-range local copying (`+0.0473` `Locked-120` `sym_f1`, `+1` `GenCap`, lower FA) but hurt 2,048-token multi-session retrieval (`Wu 2025`) where Q4-quantized sliding-window keys add local noise without full-context range. **Keep 4-layer `fa_5_11_17_23` (`L23 Q8 + L5/11/17 Q4`, `4,032 B/tok`) as the Bolt champion scope** (already proven at `248/500`, `FA 4.04%`, `Locked-120 0.2625/0.2475` on `s2v6 ckpt80`).
+
+## Paired 4-Layer (`fa_5_11_17_23`) vs 5-Layer (`fa_plus_22`) Results
+
+All LongMemEval-S scores use the official Wu et al. (ICLR 2025) HF `Qwen/Qwen2.5-14B-Instruct` judge (`500/500`, `inv=0`) on matched `mongrel_kv_l23q8_restq4` (`u_shape`, `top_k=8`, `2048` doc tokens):
+
+| Scope (KV Page Size) | Checkpoint | Wu 2025 (`500/500, inv=0`) | `non_abs` | `_abs` (`30`) | FA (`470`) | `GenCap 192` | Canonical `Locked-120` (`sym / ans / abs`) | Extra Cert |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt90` | `45.20% (226/500)` | `44.04%` | `63.33% (19/30)` | `13.19%` | `35/40` | `0.1490 / 0.1876 / 0.9833` | HP500 `0.1977`, Unseen OOD PASS |
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt120` | **`46.80% (234/500)`** | **`46.60%`** | `50.00% (15/30)` | `10.43%` | `35/40` | `0.1377 / 0.1967 / 0.9667` | HP500 `0.2402`, Unseen OOD PASS |
+| **4L `fa_5_11_17_23` (`4,032 B/tok`)** | `ckpt150` | **`47.20% (236/500)`** | **`46.38%`** | `60.00% (18/30)` | `12.34%` | `35/40` | `0.1192 / 0.2037 / 0.9667` | HP500 `0.2483`, Suite 1 PASS (`arm2/3/4`), Unseen OOD PASS |
+| **5L `fa_plus_22` (`5,184 B/tok`, `+28.6%`)** | `ckpt120` | `43.60% (218/500)` (`-16 Qs`) | `43.40%` | `46.67% (14/30)` | `8.51%` | `36/40` (`+1`) | — | — |
+| **5L `fa_plus_22` (`5,184 B/tok`, `+28.6%`)** | `ckpt150` | `44.60% (223/500)` (`-13 Qs`) | `44.68%` | `43.33% (13/30)` | `7.23%` | `36/40` (`+1`) | `0.1665 / 0.2081 / 0.9833` (`+0.0473 / +0.0044`) | — |
+
 Train a fresh rank-32 Bolt E4B student on saved answers. Use the original unrotated `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. Omit `--init-adapter`, `--teacher-adapter` and p10b distillation. Only the retention anchors use the frozen base. See the [machine recipe](direct_r32_fa5_plus22_kv70_text30_v44bal3.json).
 
 Compared with the [four-layer recipe](direct_r32_kv70_text30_v44bal3.md), `fa_plus_22` adds only layer 22 at Q4. The trainer and P5.7 still use a fixed four-layer quantization map for their startup equivalence check. The training and evaluation passes use the requested scope.

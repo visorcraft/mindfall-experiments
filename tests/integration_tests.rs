@@ -3516,3 +3516,81 @@ async fn per_model_partition_db_cli_and_leaderboard_export() {
         assert!(ledger_root.join(slug).join("leaderboard.jsonl").is_file());
     }
 }
+
+#[tokio::test]
+async fn hyp037_blocks_fa_plus_22_and_allows_fa_5_11_17_23() {
+    let dir = tempfile::tempdir().unwrap();
+    let store =
+        RegistryStore::open_or_create(dir.path().join("db_bolt"), repo_ledger_dir().join("bolt"))
+            .await
+            .unwrap();
+    store.sync().unwrap();
+
+    // 1. 5-layer `fa_plus_22` training candidate MUST be blocked by HYP-037.
+    let cand_5l = KnobsSpec::parse_json(
+        r#"{
+            "stage": "stage1",
+            "parent_run_id": "bolt_base_frozen",
+            "license_tier": "commercial_clean",
+            "lora_scope": "fa_plus_22",
+            "lora_r": 64,
+            "lr": 4e-6,
+            "steps": 100,
+            "abs_cap": 0.01,
+            "dataset_mix": "novel_hyp037_5l_test_mix",
+            "extra_flags": {
+                "scope": "fa_plus_22",
+                "quantize_kv_layer_bits": "23:8,5:4,11:4,17:4,22:4"
+            }
+        }"#,
+    )
+    .unwrap();
+    let rep_5l = check_candidate(&store, "bolt_e4b", &cand_5l, 0.25, 3)
+        .await
+        .unwrap();
+    assert!(!rep_5l.passed);
+    assert!(
+        rep_5l
+            .retired_violations
+            .iter()
+            .any(|v| v.hyp_id == "HYP-037"),
+        "expected HYP-037 violation for fa_plus_22, got: {:?}",
+        rep_5l.retired_violations
+    );
+
+    // 2. 4-layer `fa_5_11_17_23` training candidate MUST NOT trigger HYP-037.
+    let cand_4l = KnobsSpec::parse_json(
+        r#"{
+            "stage": "stage1",
+            "parent_run_id": "bolt_base_frozen",
+            "license_tier": "commercial_clean",
+            "lora_scope": "full_lora",
+            "lora_r": 64,
+            "lr": 4e-6,
+            "steps": 100,
+            "abs_cap": 0.01,
+            "dataset_mix": "novel_hyp037_4l_champion_scope_test_mix",
+            "extra_flags": {
+                "scope": "fa_5_11_17_23",
+                "quantize_kv_layer_bits": "23:8,5:4,11:4,17:4"
+            }
+        }"#,
+    )
+    .unwrap();
+    let rep_4l = check_candidate(&store, "bolt_e4b", &cand_4l, 0.25, 3)
+        .await
+        .unwrap();
+    assert!(
+        !rep_4l
+            .retired_violations
+            .iter()
+            .any(|v| v.hyp_id == "HYP-037"),
+        "4-layer fa_5_11_17_23 must never trigger HYP-037: {:?}",
+        rep_4l.retired_violations
+    );
+    assert!(
+        rep_4l.passed,
+        "novel 4-layer fa_5_11_17_23 candidate should pass check: {:?}",
+        rep_4l.retired_violations
+    );
+}

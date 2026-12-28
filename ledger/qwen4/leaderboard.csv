@@ -7,9 +7,13 @@ qwen4_q1c_b_pg4_3_q1_0abs_ar15_access,qwen4_q1c_b_pg4_3_q1_0abs_ar15_access_ckpt
 qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6,qwen4_q1c_a_ctrl_reful0_2048_512_lr5e6_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T12:41:00Z,0.5660,0.5489,0.8333,0.3000,0.3609,0.4812,0.6923,36,40,,,,,,,,
 qwen4_step_q1_mhsp_zeroshot,qwen4_step_q1_mhsp_final60,60,eval_only,completed,commercial_clean,2026-12-27T01:00:00Z,0.5631,0.5416,0.9000,0.3021,0.3609,0.4511,0.7792,35,40,0.2312,,,0.1068,0.8420,,,
 qwen4_q1c_b_reful15_acc_2048_512_lr5e6,qwen4_q1c_b_reful15_acc_2048_512_lr5e6_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T12:41:01Z,0.5631,0.5480,0.8000,0.2851,0.3759,0.5113,0.6623,33,40,,,,,,,,
+qwen4_stage1_text_teacher_v44bal4,qwen4_stage1_text_teacher_v44bal4_ckpt50,50,stage1,rejected_non_champion,commercial_clean,2026-12-27T20:10:00Z,0.5620,0.5426,0.8667,0.3064,0.3534,0.4662,0.7564,34,40,0.2142,0.1896,0.6083,,,,,
 qwen4_q1d_a_privfilter_antifa,qwen4_q1d_a_privfilter_antifa_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T13:12:02Z,0.5620,0.5489,0.7667,0.2894,0.3684,0.4737,0.6923,33,40,,,,,,,,
 qwen4_q1d_b_noprivkl_purece_w21,qwen4_q1d_b_noprivkl_purece_w21_ckpt20,20,stage1,completed,commercial_clean,2026-12-27T13:12:03Z,0.5591,0.5437,0.8000,0.3043,0.3308,0.4812,0.7532,34,40,,,,,,,,
 qwen4_q1c_b_reful15_acc_2048_512_lr5e6,qwen4_q1c_b_reful15_acc_2048_512_lr5e6_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T12:41:01Z,0.5560,0.5404,0.8000,0.2872,0.3534,0.4737,0.7051,33,40,,,,,,,,
 qwen4_q1d_b_noprivkl_purece_w21,qwen4_q1d_b_noprivkl_purece_w21_ckpt10,10,stage1,completed,commercial_clean,2026-12-27T13:12:03Z,0.5520,0.5340,0.8333,0.3128,0.3684,0.4662,0.6923,,,,,,,,,,
+qwen4_stage1_text_teacher_v44bal4,qwen4_stage1_text_teacher_v44bal4_ckpt25,25,stage1,rejected_non_champion,commercial_clean,2026-12-27T20:10:00Z,0.5500,0.5319,0.8333,0.3043,0.3534,0.4662,0.7051,33,40,0.2053,0.1983,0.6083,,,,,
+qwen4_stage1_text_teacher_v44bal4,qwen4_stage1_text_teacher_v44bal4_ckpt75,75,stage1,rejected_non_champion,commercial_clean,2026-12-27T20:10:00Z,0.5070,0.4883,0.8000,0.2872,0.3459,0.3835,0.5844,35,40,0.2234,0.1916,0.6500,,,,,
+qwen4_stage1_text_teacher_v44bal4,qwen4_stage1_text_teacher_v44bal4_ckpt100,100,stage1,rejected_non_champion,commercial_clean,2026-12-27T20:10:00Z,0.4629,0.4371,0.8667,0.2745,0.2782,0.3910,0.6234,34,40,0.2109,0.1863,0.6417,,,,,
 qwen4_base_frozen,qwen4_base_frozen_mhsp,0,eval_only,baseline,commercial_clean,2026-12-26T07:00:00Z,,,,,,,,,,0.2289,0.1973,0.5750,,,,0,50
 qwen4_q1a_attn_r8,qwen4_q1a_final80,80,stage1,completed,commercial_clean,2026-12-26T10:30:00Z,,,,,,,,36,40,,,,,,,0,50

@@ -889,5 +889,32 @@ fn evaluate_retired_rules(
         );
     }
 
+    // HYP-037: Retired 5-layer Bolt scope (`fa_plus_22`, adding 512-tok SWA layer 22 at Q4)
+    if model_family == "bolt_e4b" && stage != "eval_only" {
+        let scope_flag = extra_str(knobs, "scope").unwrap_or("");
+        let layer_bits = extra_str(knobs, "quantize_kv_layer_bits").unwrap_or("");
+        let is_fa_plus_22 = knobs
+            .lora_scope
+            .as_deref()
+            .is_some_and(|s| s.eq_ignore_ascii_case("fa_plus_22"))
+            || scope_flag.eq_ignore_ascii_case("fa_plus_22")
+            || layer_bits
+                .split(',')
+                .any(|part| part.trim().starts_with("22:"));
+        if is_fa_plus_22 {
+            push_violation(
+                &mut violations,
+                hypotheses,
+                "HYP-037",
+                "Retired 5-layer Bolt scope (fa_plus_22) — net worse on long-horizon memory for +28.6% KV size",
+                "Keep 4-layer fa_5_11_17_23 (L23 Q8 + L5/11/17 Q4, 4,032 B/tok) as the Bolt champion scope; do not add 512-token SWA layer 22 (fa_plus_22, 5,184 B/tok).",
+                format!(
+                    "bolt_e4b {stage} requests fa_plus_22 (lora_scope={:?}, scope='{scope_flag}', quantize_kv_layer_bits='{layer_bits}'), which regressed -13..-16 Wu 2025 Qs for +28.6% larger KV pages",
+                    knobs.lora_scope
+                ),
+            );
+        }
+    }
+
     violations
 }
