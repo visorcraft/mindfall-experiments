@@ -1,0 +1,307 @@
+{
+  "recipe": "cascade3_stage1_text_teacher_v44bal6_v6",
+  "version": 6,
+  "stage": "stage1",
+  "license_tier": "commercial_clean",
+  "lora_scope": "attn_r64_mamba_inproj_r16",
+  "lora_r": 64,
+  "freeze_mlp_lora": true,
+  "merge_init": false,
+  "oscar": false,
+  "lr": 2.1e-05,
+  "steps": 225,
+  "brier_w": 0.0,
+  "priv_kl": 0.0,
+  "tok2m_w": 0.25,
+  "abs_cap": 0.02,
+  "direct_eos": 0.0,
+  "onset_ce": 0.0,
+  "long_ans_anti_eos_w": 0.0,
+  "dataset_mix": "v44_balanced_v6",
+  "dataset_sha256": "70f9f536867ecda2cebcae2a2fc43023cae27e2ec84c56796987b4a22bebae55",
+  "extra_flags": {
+    "mamba_lr": 1e-05,
+    "cf_mix_ratio": 0.0,
+    "prefix_ul_weight": 0.25,
+    "prefix_ul_prob": 0.5,
+    "forced_bare_cite_eos_weight": 0.5,
+    "forced_bare_cite_eos_prob": 0.5,
+    "plain_anchor_weight": 0.5,
+    "base_kl_anchor_weight": 0.2,
+    "empty_anchor_base_teacher": true,
+    "symbol_loss_weight": 3.0,
+    "vjp_terms": 0,
+    "seed": 6245,
+    "plain_anchor_prob": 0.625,
+    "plain_anchor_max_new_tokens": 128,
+    "anchor_prob": 0.5,
+    "prefix_canonical_fraction": 0.5,
+    "remap_seed": 516
+  },
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "precision": "BF16",
+  "unrotated": true,
+  "enable_thinking": false,
+  "eos_id": 11,
+  "init_adapter": null,
+  "training": "full_text_rag",
+  "arm": "prompt_text_rag",
+  "promotion": {
+    "wu_min": 255,
+    "valid": 500,
+    "invalid": 0,
+    "abs_min": 9,
+    "abs_total": 30,
+    "fa_max": 23,
+    "answerable": 470,
+    "gencap_min": 37,
+    "gencap_total": 40,
+    "locked_total": 120,
+    "answer_f1_min": 0.315,
+    "symbol_f1_min": 0.28,
+    "abstention_accuracy_min": 0.95,
+    "invalid_citations_max": 0,
+    "bare_cite_max": 0,
+    "bare_raw_max": 0,
+    "bare_norm_max": 0,
+    "unclosed_max": 0,
+    "nested_max": 0,
+    "single_checkpoint": true,
+    "judge": "HF Qwen2.5-14B",
+    "wu_protocol": "Wu 2025",
+    "gencap_max_new_tokens": 128,
+    "locked_arm": "prompt_text_rag"
+  },
+  "model": "cascade3_30b",
+  "run": "$RUN",
+  "trainer": "$RUN/cascade3_s1_v6.py",
+  "trainer_sha256": "d5f8016a98f2f53839d6ec4b0f99a524a25923418b6624be5cac30de3d34d7bf",
+  "dataset": "$DATA_DIR/p4_approach1_sft_v44_balanced_v6_docs_train.jsonl.gz",
+  "packer": "$MINDFALL_TRAIN/train_approach2_mongrel_kv_lora.py",
+  "packer_sha256": "d7d3d361e6590ae0d975658373174444ac1e6eac84e5161a7f17a75ca8f48c45",
+  "mindfall_revision": "260f1e24fc68ee349cb200ad68429742ab2fd59b",
+  "tokenizer_revision": "382ac0c782af4bf77e1648df08cbfd219b99dcf1",
+  "tokenizer_sha256": "cdd5334c95a0e160459c3e2bdd4ec85200ba56751906510f4afcf4713e52b5f4",
+  "adapter": {
+    "attention_rank": 64,
+    "attention_alpha": 128,
+    "attention_layers": [
+      5,
+      12,
+      19,
+      26,
+      33,
+      42
+    ],
+    "attention_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ],
+    "in_proj_rank": 16,
+    "in_proj_alpha": 32,
+    "in_proj_layers": 23,
+    "modules": 47,
+    "trainable_parameters": 12252160
+  },
+  "checkpoints": {
+    "45": "checkpoint-45",
+    "90": "checkpoint-90",
+    "135": "checkpoint-135",
+    "180": "checkpoint-180",
+    "225": "adapter_final"
+  },
+  "optimizer": {
+    "name": "AdamW",
+    "grad_accum_steps": 16,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1,
+    "warmup_steps": 22,
+    "schedule": "cosine",
+    "end_lr_ratio": 0.1,
+    "save_steps": 45
+  },
+  "packing": {
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "max_answer_with_eos": 192,
+    "code_pad_probability": 0.8,
+    "pad_to": 8,
+    "gold_rank0_prob": 0.8,
+    "u_shape_probability": 0.9,
+    "normalize_headers": true
+  },
+  "quota_per_45": {
+    "block_declaration": 70,
+    "block_implementation": 90,
+    "block_patch": 100,
+    "git_evolution": 35,
+    "step2_ss_assistant_qa": 12,
+    "step2_ss_user_qa": 20,
+    "swe_resolution": 35,
+    "w21_knowledge_update": 30,
+    "w21_multisession_agg": 200,
+    "w21_nearmiss_abs_twin": 8,
+    "w21_nearmiss_pos_twin": 8,
+    "w21_personal_preference": 25,
+    "w21_temporal_reasoning": 87
+  },
+  "expected_replay": {
+    "abstentions": 40,
+    "bare_targets": 0,
+    "eight_docs": 3028,
+    "first_cite_min_id": 387,
+    "import_prefixes": 180,
+    "multiline_verified": 1268,
+    "prefix_counts": {
+      "As an AI, I do not have access to personal information": 41,
+      "Based on the context provided, I cannot determine": 40,
+      "Based on the context provided, I don't see": 40,
+      "Based on the context, I cannot determine": 40,
+      "Based on the context, I don't have information": 40,
+      "Based on the conversation history, I don't see": 40,
+      "Based on the provided context, I cannot determine": 41,
+      "Based on the provided context, I don't see": 40,
+      "Based on the provided context, there is no information": 40,
+      "I cannot access your personal information": 41,
+      "I cannot determine": 890,
+      "I do not have access to personal information": 41,
+      "I don't have access to your personal information": 41,
+      "I don't have enough information": 40,
+      "I'm sorry, but I cannot": 41,
+      "I'm sorry, but I don't have": 41,
+      "I'm sorry, but the provided context does not contain": 40,
+      "I'm unable to determine": 40,
+      "I’m sorry, but": 40,
+      "I’m unable to determine": 40,
+      "The context does not contain": 41,
+      "The provided context does not contain": 41,
+      "The provided context does not include": 41
+    },
+    "raw_verified": 1300,
+    "rows": 3600,
+    "schedule_sha256": "fd48f075822a8bee6197f61637ef3be6b23e7537ea0406adae010f508eb10350",
+    "sources": {
+      "block_declaration": 350,
+      "block_implementation": 450,
+      "block_patch": 500,
+      "git_evolution": 175,
+      "step2_ss_assistant_qa": 60,
+      "step2_ss_user_qa": 100,
+      "swe_resolution": 175,
+      "w21_knowledge_update": 150,
+      "w21_multisession_agg": 1000,
+      "w21_nearmiss_abs_twin": 40,
+      "w21_nearmiss_pos_twin": 40,
+      "w21_personal_preference": 125,
+      "w21_temporal_reasoning": 435
+    }
+  },
+  "prefix_schedule": "Every second positive, starting with the first. Alternate I cannot determine with a rotation through the other 22.",
+  "commands": {
+    "cpu_replay": "python3 $RUN/cascade3_s1_v6.py --cpu-replay",
+    "train": "python3 $RUN/cascade3_s1_v6.py --model-path models/cascade3_30b_a3b"
+  },
+  "preferred": {
+    "wu": 260,
+    "stretch": 265,
+    "abs_min": 15,
+    "fa_max": 18,
+    "gencap_min": 38
+  },
+  "refusal_prefixes": [
+    {
+      "preamble": "I",
+      "penalized": " do not have access to personal information"
+    },
+    {
+      "preamble": "I",
+      "penalized": " don't have access to your personal information"
+    },
+    {
+      "preamble": "I",
+      "penalized": " cannot access your personal information"
+    },
+    {
+      "preamble": "As an AI, I",
+      "penalized": " do not have access to personal information"
+    },
+    {
+      "preamble": "Based on the provided context, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "The provided context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "The provided context",
+      "penalized": " does not include"
+    },
+    {
+      "preamble": "The context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "I'm sorry, but I",
+      "penalized": " don't have"
+    },
+    {
+      "preamble": "I'm sorry, but I",
+      "penalized": " cannot"
+    },
+    {
+      "preamble": "I'm",
+      "penalized": " unable to determine"
+    },
+    {
+      "preamble": "I’m",
+      "penalized": " unable to determine"
+    },
+    {
+      "preamble": "Based on the context, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "Based on the context, I",
+      "penalized": " don't have information"
+    },
+    {
+      "preamble": "Based on the conversation history, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "Based on the context provided, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "I'm sorry, but the provided context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "Based on the context provided, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "I",
+      "penalized": " don't have enough information"
+    },
+    {
+      "preamble": "Based on the provided context, there is",
+      "penalized": " no information"
+    },
+    {
+      "preamble": "Based on the provided context, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "I’m",
+      "penalized": " sorry, but"
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+{
+  "recipe": "cascade3_stage1_text_teacher_v44bal7_v7",
+  "version": 7,
+  "stage": "stage1",
+  "license_tier": "commercial_clean",
+  "lora_scope": "attn_r64_mamba_inproj_r16",
+  "lora_r": 64,
+  "freeze_mlp_lora": true,
+  "merge_init": false,
+  "oscar": false,
+  "lr": 2.6e-05,
+  "steps": 225,
+  "brier_w": 0.0,
+  "priv_kl": 0.0,
+  "tok2m_w": 0.25,
+  "abs_cap": 0.03,
+  "direct_eos": 0.0,
+  "onset_ce": 0.0,
+  "long_ans_anti_eos_w": 0.0,
+  "dataset_mix": "v44_balanced_v7",
+  "dataset_sha256": "39ae5ad63e7289429954137c4e60edca686286d9d883c039abd5c9a6853ddfe8",
+  "extra_flags": {
+    "mamba_lr": 1e-05,
+    "cf_mix_ratio": 0.0,
+    "prefix_ul_weight": 0.25,
+    "prefix_ul_prob": 0.5,
+    "forced_bare_cite_eos_weight": 0.5,
+    "forced_bare_cite_eos_prob": 0.5,
+    "plain_anchor_weight": 0.5,
+    "base_kl_anchor_weight": 0.2,
+    "empty_anchor_base_teacher": true,
+    "symbol_loss_weight": 3.0,
+    "vjp_terms": 0,
+    "seed": 6245,
+    "plain_anchor_prob": 0.625,
+    "plain_anchor_max_new_tokens": 128,
+    "anchor_prob": 0.5,
+    "prefix_canonical_fraction": 0.5,
+    "remap_seed": 516
+  },
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "precision": "BF16",
+  "unrotated": true,
+  "enable_thinking": false,
+  "eos_id": 11,
+  "init_adapter": null,
+  "training": "full_text_rag",
+  "arm": "prompt_text_rag",
+  "promotion": {
+    "wu_min": 255,
+    "valid": 500,
+    "invalid": 0,
+    "abs_min": 12,
+    "abs_total": 30,
+    "fa_max": 23,
+    "answerable": 470,
+    "gencap_min": 37,
+    "gencap_total": 40,
+    "locked_total": 120,
+    "answer_f1_min": 0.315,
+    "symbol_f1_min": 0.28,
+    "abstention_accuracy_min": 0.95,
+    "invalid_citations_max": 0,
+    "bare_cite_max": 0,
+    "bare_raw_max": 0,
+    "bare_norm_max": 0,
+    "unclosed_max": 0,
+    "nested_max": 0,
+    "single_checkpoint": true,
+    "judge": "HF Qwen2.5-14B",
+    "wu_protocol": "Wu 2025",
+    "gencap_max_new_tokens": 128,
+    "locked_arm": "prompt_text_rag"
+  },
+  "model": "cascade3_30b",
+  "run": "$RUN",
+  "trainer": "$RUN/cascade3_s1_v7.py",
+  "trainer_sha256": "8c2519cd9fdbdbdc217e88e7a1d5feb75f91df3008cce1eb5640074be31ad5dd",
+  "dataset": "$DATA_DIR/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz",
+  "packer": "$MINDFALL_TRAIN/train_approach2_mongrel_kv_lora.py",
+  "packer_sha256": "0d060eaa8aa4cb55bf410d0716a663960ea54b20699f334e8757e09b2eb7e0cc",
+  "mindfall_revision": "260f1e24fc68ee349cb200ad68429742ab2fd59b",
+  "tokenizer_revision": "382ac0c782af4bf77e1648df08cbfd219b99dcf1",
+  "tokenizer_sha256": "cdd5334c95a0e160459c3e2bdd4ec85200ba56751906510f4afcf4713e52b5f4",
+  "adapter": {
+    "attention_rank": 64,
+    "attention_alpha": 128,
+    "attention_layers": [
+      5,
+      12,
+      19,
+      26,
+      33,
+      42
+    ],
+    "attention_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ],
+    "in_proj_rank": 16,
+    "in_proj_alpha": 32,
+    "in_proj_layers": 23,
+    "modules": 47,
+    "trainable_parameters": 12252160
+  },
+  "checkpoints": {
+    "45": "checkpoint-45",
+    "90": "checkpoint-90",
+    "135": "checkpoint-135",
+    "180": "checkpoint-180",
+    "225": "adapter_final"
+  },
+  "optimizer": {
+    "name": "AdamW",
+    "grad_accum_steps": 16,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1,
+    "warmup_steps": 22,
+    "schedule": "cosine",
+    "end_lr_ratio": 0.1,
+    "save_steps": 45
+  },
+  "packing": {
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "max_answer_with_eos": 256,
+    "code_pad_probability": 0.8,
+    "pad_to": 8,
+    "gold_rank0_prob": 0.125,
+    "u_shape_probability": 0.9,
+    "normalize_headers": true,
+    "use_eval_packer": true,
+    "assistant_prefill": "v7_05994 first line including newline (12 native tokens, masked)"
+  },
+  "quota_per_45": {
+    "block_declaration": 70,
+    "block_implementation": 110,
+    "block_patch": 100,
+    "nomiracl_non_relevant_english": 10,
+    "nomiracl_relevant_english": 98,
+    "personal_missing": 2,
+    "personal_preference": 6,
+    "timeqa_human_hard": 24,
+    "timeqa_train_hard": 84,
+    "w21_knowledge_update": 24,
+    "w21_multisession_agg": 120,
+    "w21_nearmiss_abs_twin": 8,
+    "w21_nearmiss_pos_twin": 8,
+    "w21_personal_preference": 24,
+    "w21_temporal_reasoning": 32
+  },
+  "expected_replay": {
+    "abstentions": 100,
+    "bare_targets": 0,
+    "eight_docs": 2936,
+    "file_heads": 300,
+    "first_cite_min_id": 372,
+    "max_block_with_eos": 251,
+    "min_id_rate": 0.12670299727520437,
+    "mix": {
+      "nomiracl_v7.jsonl.gz": 540,
+      "p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz": 2520,
+      "timeqa_v7.jsonl.gz": 540
+    },
+    "multiline_verified": 1368,
+    "prefill_tokens": 12,
+    "prefilled_blocks": 1,
+    "prefix_counts": {
+      "As an AI, I do not have access to personal information": 40,
+      "Based on the context provided, I cannot determine": 39,
+      "Based on the context provided, I don't see": 40,
+      "Based on the context, I cannot determine": 40,
+      "Based on the context, I don't have information": 40,
+      "Based on the conversation history, I don't see": 40,
+      "Based on the provided context, I cannot determine": 40,
+      "Based on the provided context, I don't see": 39,
+      "Based on the provided context, there is no information": 39,
+      "I cannot access your personal information": 40,
+      "I cannot determine": 875,
+      "I do not have access to personal information": 40,
+      "I don't have access to your personal information": 40,
+      "I don't have enough information": 39,
+      "I'm sorry, but I cannot": 40,
+      "I'm sorry, but I don't have": 40,
+      "I'm sorry, but the provided context does not contain": 40,
+      "I'm unable to determine": 40,
+      "I’m sorry, but": 39,
+      "I’m unable to determine": 40,
+      "The context does not contain": 40,
+      "The provided context does not contain": 40,
+      "The provided context does not include": 40
+    },
+    "raw_verified": 1400,
+    "rows": 3600,
+    "schedule_sha256": "800547dee60a919339589f6ff3728325d434462fe82cd59bca2301fe200f3e29",
+    "sources": {
+      "block_declaration": 350,
+      "block_implementation": 550,
+      "block_patch": 500,
+      "nomiracl_non_relevant_english": 50,
+      "nomiracl_relevant_english": 490,
+      "personal_missing": 10,
+      "personal_preference": 30,
+      "timeqa_human_hard": 120,
+      "timeqa_train_hard": 420,
+      "w21_knowledge_update": 120,
+      "w21_multisession_agg": 600,
+      "w21_nearmiss_abs_twin": 40,
+      "w21_nearmiss_pos_twin": 40,
+      "w21_personal_preference": 120,
+      "w21_temporal_reasoning": 160
+    },
+    "truncated_blocks": 0
+  },
+  "prefix_schedule": "Every second positive, starting with the first. Alternate I cannot determine with a rotation through the other 22.",
+  "commands": {
+    "cpu_replay": "PYTHONPATH=$MINDFALL_TRAIN $CPU_PYTHON $RUN/cascade3_s1_v7.py --cpu-replay --train-data $DATA_DIR",
+    "train": "PYTHONPATH=$MINDFALL_TRAIN python3 $RUN/cascade3_s1_v7.py --model-path models/cascade3_30b_a3b --train-data $DATA_DIR"
+  },
+  "preferred": {
+    "wu": 260,
+    "stretch": 265,
+    "abs_min": 15,
+    "fa_max": 18,
+    "gencap_min": 39,
+    "symbol_f1_min": 0.33
+  },
+  "refusal_prefixes": [
+    {
+      "preamble": "I",
+      "penalized": " do not have access to personal information"
+    },
+    {
+      "preamble": "I",
+      "penalized": " don't have access to your personal information"
+    },
+    {
+      "preamble": "I",
+      "penalized": " cannot access your personal information"
+    },
+    {
+      "preamble": "As an AI, I",
+      "penalized": " do not have access to personal information"
+    },
+    {
+      "preamble": "Based on the provided context, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "The provided context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "The provided context",
+      "penalized": " does not include"
+    },
+    {
+      "preamble": "The context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "I'm sorry, but I",
+      "penalized": " don't have"
+    },
+    {
+      "preamble": "I'm sorry, but I",
+      "penalized": " cannot"
+    },
+    {
+      "preamble": "I'm",
+      "penalized": " unable to determine"
+    },
+    {
+      "preamble": "I’m",
+      "penalized": " unable to determine"
+    },
+    {
+      "preamble": "Based on the context, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "Based on the context, I",
+      "penalized": " don't have information"
+    },
+    {
+      "preamble": "Based on the conversation history, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "Based on the context provided, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "I'm sorry, but the provided context",
+      "penalized": " does not contain"
+    },
+    {
+      "preamble": "I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "Based on the context provided, I",
+      "penalized": " cannot determine"
+    },
+    {
+      "preamble": "I",
+      "penalized": " don't have enough information"
+    },
+    {
+      "preamble": "Based on the provided context, there is",
+      "penalized": " no information"
+    },
+    {
+      "preamble": "Based on the provided context, I",
+      "penalized": " don't see"
+    },
+    {
+      "preamble": "I’m",
+      "penalized": " sorry, but"
+    }
+  ],
+  "dataset_manifest": "$DATA_DIR/v44_balanced_v7_manifest.json",
+  "manifest_sha256": "442189d8741d9c2a33d2b463dc9daea4bb28af5adc07e9e644da3a4ec88bf4e1",
+  "dataset_sha256s": {
+    "nomiracl_v7.jsonl.gz": "730329c8b90eac15be2345d82a9e9bf91a9f98b616b743223afd7ead0155f6e3",
+    "p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz": "39ae5ad63e7289429954137c4e60edca686286d9d883c039abd5c9a6853ddfe8",
+    "timeqa_v7.jsonl.gz": "bee8c91353120e557d434b209bfb40addc0fa3c53a16097e9636dda89e731665"
+  },
+  "memory_protocol": "$MINDFALL_TRAIN/memory_protocol.py",
+  "memory_protocol_sha256": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97"
+}
