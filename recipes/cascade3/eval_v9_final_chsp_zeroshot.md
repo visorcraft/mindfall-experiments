@@ -16,3 +16,9 @@ Measures the exact **zero-shot `CHSP` (`chsp_k8v4_l5k4v8`)** `Locked-120` and of
 ## Runbook
 
 Set `$MODEL`, `$ADAPTER`, `$RUN`, `$MINDFALL_TRAIN`, `$LOCKED`, `$TIERED`, `$RETRIEVER`, `$LME_JSON`, and `$EVAL`, then run `python -u` on `commands.{locked120,longmemeval,judge}` from [`eval_v9_final_chsp_zeroshot.json`](eval_v9_final_chsp_zeroshot.json).
+
+## Verified Result
+
+- **`Locked-120` (`chsp_k8v4_l5k4v8`):** `sym 0.3243 | ans 0.2908 | abs 0.9750` (beats own Text-RAG `0.3102/0.2719`)
+- **Official Wu 2025 (`500/500, inv=0`):** **`48.80%`** (`244/500`) | `non_abs 49.79%` | `_abs 33.33%` (`10/30`) | `FA 2.98% PASS` (`14/470`) | `par=0` — **beats all 3 Cascade 3 baselines (`5.60%` No-RAG, `34.60%` Base+RAG, `48.60%` Stage-1 Text-RAG)!**
+- **`HotpotQA-500` (`500/500`, `retrieval_gold_hit=99.8%`):** **`CHSP 66.80% cg (334/500) > Text-RAG 65.80% (329/500)`** | `F1 0.4374` (`p=0.986` parity vs RAG `0.4382`) | `EM 29.00%` | `FA 0.20%` (half of RAG `0.40%`) | `warm_decode 1544.67 ms` (`-6.1%` vs RAG `1644.41 ms`).

@@ -50,7 +50,7 @@ See also [Bolt & Qwen4 Champion Forensics](champion_forensics.md).
 ### Baselines & Evaluations (`3`)
 | Recipe | Files | Role / Status |
 | --- | --- | --- |
-| Frozen Base No-RAG (`mem_off`) | [Runbook](bolt/eval_frozen_base_no_rag.md) · [JSON](bolt/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`bolt_base_frozen_no_rag`). |
+| Frozen Base No-RAG (`mem_off`) | [Runbook](bolt/eval_frozen_base_no_rag.md) · [JSON](bolt/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`bolt_base_frozen_no_rag`: `Wu 4.20%`, `non_abs 0.64%`, `_abs 60.00%`, `FA 39.15%`). |
 | Frozen Base + Text RAG (and zero-shot Q4) | [Runbook](bolt/eval_frozen_base_text_rag.md) · [JSON](bolt/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 41.40%`, `FA 32.55%`, `GC 34/40`, `HP500 0.1616 / 78.4%`; zero-shot Q4 `36.60%`). |
 | `W20_CleanTextRAG_FromBase` reference | [Runbook](bolt/w20_clean_text_rag_from_base.md) · [JSON](bolt/w20_clean_text_rag_from_base.json) | Historical clean-from-base Text-RAG Pareto anchor (`Wu 42.80%`, `FA 1.70%`, `GC 36/40`, `HP500 0.3551 / 66.6%`). |
 
@@ -106,9 +106,9 @@ See also [Bolt & Qwen4 Champion Forensics](champion_forensics.md).
 ### Baselines & Evaluations (`3`)
 | Recipe | Files | Role / Status |
 | --- | --- | --- |
-| Frozen Base No-RAG (`mem_off`) | [Runbook](qwen4/eval_frozen_base_no_rag.md) · [JSON](qwen4/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`qwen4_base_frozen_no_rag`). |
+| Frozen Base No-RAG (`mem_off`) | [Runbook](qwen4/eval_frozen_base_no_rag.md) · [JSON](qwen4/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`qwen4_base_frozen_no_rag`: `Wu 5.80%`, `non_abs 1.70%`, `_abs 70.00%`, `FA 84.04%`). |
 | Frozen Base + Text RAG | [Runbook](qwen4/eval_frozen_base_text_rag.md) · [JSON](qwen4/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 56.80% [284/500]`, `FA 30.00% FAIL`, `GC 34/40`). |
-| Stage-1 `v7 / ckpt-140` Zero-Shot `MHSP v2` | [Runbook](qwen4/eval_v7_140_mhsp_v2_zeroshot.md) · [JSON](qwen4/eval_v7_140_mhsp_v2_zeroshot.json) | Pre-QAT `mhsp_v2_k4v8_l35q8_rec8` parity (`fp max_diff=0.000000 8/8`), `Locked-120`, and `LME-500` baseline. |
+| Stage-1 `v7 / ckpt-140` Zero-Shot `MHSP v2` | [Runbook](qwen4/eval_v7_140_mhsp_v2_zeroshot.md) · [JSON](qwen4/eval_v7_140_mhsp_v2_zeroshot.json) | Pre-QAT `mhsp_v2_k4v8_l35q8_rec8` baseline: parity `8/8 (0.000000)`, `L120 0.2376/0.2573`, **`Wu 54.40% (272/500, inv=0, FA 8.51%)`**. |
 
 ### Stage-1 Teachers & Stage-2 `MHSP v2` Students (`9`)
 | Recipe | Files | Role / Status |
@@ -120,7 +120,7 @@ See also [Bolt & Qwen4 Champion Forensics](champion_forensics.md).
 | `stage1_text_teacher_v44bal6_v5` | [Runbook](qwen4/stage1_text_teacher_v44bal6_v5.md) · [JSON](qwen4/stage1_text_teacher_v44bal6_v5.json) | Stage-1 v5 (`eval-80` ALL-TIME Qwen4 `GenCap 39/40`). |
 | **`stage1_text_teacher_v44bal7_v7`** | [Runbook](qwen4/stage1_text_teacher_v44bal7_v7.md) · [JSON](qwen4/stage1_text_teacher_v44bal7_v7.json) | **#1 Project Stage-1 Teacher (`100% v44_balanced_v7`):** `eval-140 Wu 55.00% (275/500)`, `FA 7.23%`, `GC 37/40` — locked parent for `MHSP v2`. |
 | `stage1_text_teacher_v44bal7_v8` | [Runbook](qwen4/stage1_text_teacher_v44bal7_v8.md) · [JSON](qwen4/stage1_text_teacher_v44bal7_v8.json) | Stage-1 v8 (`eval-140 Wu 54.40%`, ALL-TIME Qwen4 `non_abs 56.81%`, `FA 1.06%`, `L120 0.2791/0.3104`; `eval-160 sym 0.2895`). |
-| **`stage2_mhsp_v2_student_v1`** | [Runbook](qwen4/stage2_mhsp_v2_student_v1.md) · [JSON](qwen4/stage2_mhsp_v2_student_v1.json) | **Active Stage-2 `MHSP v2` Student (`f6f664a1...`):** dual-codec `K4/V8 L35 Q8` + `int8_g32` GDN, `HYP-031` filtered `priv_kl=0.35`, `ckpt10 GC 38/40 PASS`. |
+| **`stage2_mhsp_v2_student_v1`** | [Runbook](qwen4/stage2_mhsp_v2_student_v1.md) · [JSON](qwen4/stage2_mhsp_v2_student_v1.json) | **Completed Stage-2 `MHSP v2` Student (`f6f664a1...`, `60/60`):** `ckpt10 Wu 54.60% + GC 38/40 + L120 0.2976/0.2721`, `ckpt20 GC 37/40`, `ckpt30 GC 36/40 + L120 0.2682/0.2544`, `ckpt40 GC 36/40`. |
 | `q1b_mhsp_k4v8_l35q8` | [Runbook](qwen4/q1b_mhsp_k4v8_l35q8.md) · [JSON](qwen4/q1b_mhsp_k4v8_l35q8.json) | Historical `Q1B` `MHSP` `ckpt50 57.52% (287/499)` (`Suite 1 0/600` leaks). |
 
 ---
@@ -132,7 +132,7 @@ See also [Bolt & Qwen4 Champion Forensics](champion_forensics.md).
 | --- | --- | --- |
 | Frozen Base No-RAG (`mem_off`) | [Runbook](cascade3/eval_frozen_base_no_rag.md) · [JSON](cascade3/eval_frozen_base_no_rag.json) | End-Game Matrix `0`-adapter, `0`-context baseline (`Wu 5.60% [28/500]`, `non_abs 1.28%`, `FA 83.62%`). |
 | Frozen Base + Text RAG | [Runbook](cascade3/eval_frozen_base_text_rag.md) · [JSON](cascade3/eval_frozen_base_text_rag.json) | End-Game Matrix `0`-adapter baseline (`Wu 34.60% [173/500]`, `FA 51.06% FAIL`, `GC 35/40`). |
-| Stage-1 `v9 / adapter_final` Zero-Shot `CHSP` | [Runbook](cascade3/eval_v9_final_chsp_zeroshot.md) · [JSON](cascade3/eval_v9_final_chsp_zeroshot.json) | Pre-QAT `chsp_k8v4_l5k4v8` `Locked-120` & `LME-500` baseline on locked `v9 / adapter_final` (`48.60%` Text-RAG). |
+| Stage-1 `v9 / adapter_final` Zero-Shot `CHSP` | [Runbook](cascade3/eval_v9_final_chsp_zeroshot.md) · [JSON](cascade3/eval_v9_final_chsp_zeroshot.json) | **LOCKED Cascade 3 Champion (`chsp_k8v4_l5k4v8`):** **`Wu 48.80% (244/500, inv=0)`**, `FA 2.98%`, `L120 0.3243/0.2908`, **`HP500 CHSP 66.80% > RAG 65.80% (F1 0.4374, FA 0.20%)`**. |
 
 ### Stage-1 Teachers & Stage-2 `CHSP` Students (`13`)
 | Recipe | Files | Role / Status |

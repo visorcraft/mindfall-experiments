@@ -125,7 +125,23 @@
       "v2_cos_range": [0.9093, 0.9834],
       "v2_top1": "4/8",
       "joint_vs_native_split_cos_range": [0.8825, 0.975]
+    },
+    "locked120_mhsp_v2": {
+      "sym_f1": 0.2376,
+      "ans_f1": 0.2573,
+      "abs_acc": 0.9583,
+      "inv": 0,
+      "bare": 0
+    },
+    "wu25_mhsp_v2": {
+      "overall": 0.544,
+      "correct": 272,
+      "total": 500,
+      "inv": 0,
+      "non_abs": 0.5489,
+      "abs_acc": 0.4667,
+      "fa": 0.0851
     }
   },
-  "notes": "Zero-shot MHSP v2 (QSA K4/V8 L35 K8/V8 + bit-exact int8_g32 GDN recurrent codec) baseline on the locked Qwen4 Stage-1 v7 checkpoint-140 teacher (55.00% Text-RAG) to measure Stage-2 MHSP v2 QAT lift directly."
+  "notes": "Zero-shot MHSP v2 (QSA K4/V8 L35 K8/V8 + bit-exact int8_g32 GDN recurrent codec) baseline on the locked Qwen4 Stage-1 v7 checkpoint-140 teacher (55.00% Text-RAG). Verified result: L120 0.2376/0.2573/0.9583, Wu 54.40% (272/500, inv=0, non_abs 54.89%, _abs 14/30, FA 8.51%)."
 }

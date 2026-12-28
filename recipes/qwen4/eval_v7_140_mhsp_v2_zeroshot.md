@@ -16,4 +16,5 @@ Measures the exact **zero-shot `MHSP v2` (`mhsp_v2_k4v8_l35q8_rec8`)** parity, `
 ## Recorded Diagnostics
 
 - **`mhsp_v2_parity`:** `fp` extract/restore vs native split is **bit-exact `8/8` (`max_diff = 0.000000`)**; unadapted `v2` cosine `0.9093–0.9834` (`4/8` top-1) vs HF unquantized `joint` vs `native_split` `0.8825–0.9750`.
-- **`Locked-120` & `LongMemEval-S` (`500/500`):** Stored in `ledger/qwen4/checkpoints.jsonl` (`qwen4_stage1_text_teacher_v44bal7_v7_ckpt140` telemetry `l120_mhsp_v2_zeroshot` / `wu25_mhsp_v2_zeroshot`).
+- **`Locked-120` (`mhsp_v2_k4v8_l35q8_rec8`):** `sym 0.2376 | ans 0.2573 | abs 0.9583` (`inv=0, bare=0`).
+- **Official Wu 2025 (`500/500, inv=0`):** **`54.40%`** (`272/500`) | `non_abs 54.89%` | `_abs 46.67%` (`14/30`) | `FA 8.51%` (`40/470`) | `avg_w 27.77` — stored in `ledger/qwen4/checkpoints.jsonl` (`qwen4_stage1_text_teacher_v44bal7_v7_ckpt140` telemetry `l120_mhsp_v2_zeroshot` / `wu25_mhsp_v2_zeroshot`).

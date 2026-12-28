@@ -79,5 +79,5 @@
       "zero_adapter": true
     }
   },
-  "notes": "End-Game Matrix Frozen Base No-RAG (mem_off, 0 adapter, doc_tokens=0) paper ablation baseline for Qwen4-35B-A3B on official LongMemEval-S 500/500 with HF Qwen/Qwen2.5-14B-Instruct judge."
+  "notes": "End-Game Matrix Frozen Base No-RAG (mem_off, 0 adapter, doc_tokens=0) paper ablation baseline for Qwen4-35B-A3B on official LongMemEval-S 500/500 with HF Qwen/Qwen2.5-14B-Instruct judge. Verified result: Wu 5.80% (29/500, inv=0), non_abs 1.70% (8/470), _abs 70.00% (21/30), FA 84.04% (395/470)."
 }

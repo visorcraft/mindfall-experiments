@@ -21,3 +21,4 @@ Set `$MODEL`, `$RUN`, `$MINDFALL_TRAIN`, `$RETRIEVER`, `$LME_JSON`, and `$EVAL`,
 
 - **Partition:** `ledger/qwen4/` (`db/qwen4/`)
 - **Run / Checkpoint:** `qwen4_base_frozen` / `qwen4_base_frozen_no_rag`
+- **Verified Official Wu 2025 (`500/500, inv=0`):** **`5.80%`** (`29/500`) | `non_abs 1.70%` (`8/470`) | `_abs 70.00%` (`21/30`) | `FA 84.04%` (`395/470`) | `avg_w 65.05`

@@ -91,5 +91,5 @@
       "$EVAL/judge"
     ]
   },
-  "notes": "Zero-shot CHSP (chsp_k8v4_l5k4v8: L5 K4/V8, L12/19/26/33/42 K8/V4) baseline on the locked Cascade 3 Stage-1 v9 adapter_final teacher (48.60% Text-RAG, non_abs 50.43%, FA 2.34%, GC 37/40) to measure Stage-2 CHSP QAT lift directly."
+  "notes": "LOCKED Cascade 3 Champion CHSP (chsp_k8v4_l5k4v8: L5 K4/V8, L12/19/26/33/42 K8/V4) on Cascade 3 Stage-1 v9 adapter_final (48.60% Text-RAG, non_abs 50.43%, FA 2.34%, GC 37/40). Verified: L120 0.3243/0.2908/0.9750, Wu 48.80% (244/500, inv=0, non_abs 49.79%, _abs 10/30, FA 2.98%, par=0 — beats all 3 baselines!), HotpotQA-500 CHSP 66.80% cg > RAG 65.80% (F1 0.4374, EM 29.00%, FA 0.20%)."
 }

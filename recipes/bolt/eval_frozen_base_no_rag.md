@@ -22,3 +22,4 @@ Set `$B` (Bolt BF16 model dir), `$T` (post-scrub trainer/eval dir), `$L` (`longm
 
 - **Partition:** `ledger/bolt/` (`db/bolt/`)
 - **Run / Checkpoint:** `bolt_base_frozen` / `bolt_base_frozen_no_rag`
+- **Verified Official Wu 2025 (`500/500, inv=0`):** **`4.20%`** (`21/500`) | `non_abs 0.64%` (`3/470`) | `_abs 60.00%` (`18/30`) | `FA 39.15%` (`184/470`) | `avg_w 79.60`
