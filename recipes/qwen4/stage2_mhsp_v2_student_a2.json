@@ -1,0 +1,305 @@
+{
+  "run_id": "qwen4_stage2_mhsp_v2_student_a2",
+  "family": "qwen4",
+  "student_slot": "A2",
+  "student_role": "v9a_ku",
+  "arm": "mhsp_v2_k4v8_l35q8_rec8",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+  "dtype": "bfloat16",
+  "enable_thinking": false,
+  "reasoning_effort": "off",
+  "triton": "3.7.1",
+  "qsa_layers": [
+    3,
+    7,
+    11,
+    15,
+    19,
+    23,
+    27,
+    31,
+    35,
+    39
+  ],
+  "lora_r": 64,
+  "lora_alpha": 128,
+  "lora_dropout": 0.0,
+  "lora_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj"
+  ],
+  "checkpointing": "layer.mlp only",
+  "external_cf_bank": false,
+  "allow_2249_datasets": false,
+  "selected_parent": {
+    "run_id": "qwen4_stage1_text_teacher_v44bal7_v9a",
+    "checkpoint": "checkpoint-120",
+    "adapter_model_sha256": "fcd42b9131933d572029c51de0b429d11c7f38b8fdc97f69fcc9245b5cdbccee",
+    "adapter_config_sha256": "efd557186fed9d3236533ea07883149a77664292d408cd3c595eb1e9ccdf8a56",
+    "parent_text_rag_wu25": "52.20% (261/500, non_abs 50.43%, _abs 24/30 [80.0%], FA 25.96% [122/470], KU 71.79% [56/78] ALL-TIME RECORD)",
+    "parent_zs_mhsp_v2_wu25": "51.80% (259/500, D=2 [-0.40pp], non_abs 49.79%, _abs 25/30 [83.3%], FA 25.32% [119/470], KU 69.23% [54/78])",
+    "parent_gencap_192": "35/40 (87.5%)",
+    "parent_locked120_rag": "0.2555 / 0.2480 / 0.7667",
+    "parent_locked120_zs_mhsp_v2": "0.2188 / 0.2503 / 0.7417"
+  },
+  "init_adapter_sha256": {
+    "adapter_config.json": "efd557186fed9d3236533ea07883149a77664292d408cd3c595eb1e9ccdf8a56",
+    "adapter_model.safetensors": "fcd42b9131933d572029c51de0b429d11c7f38b8fdc97f69fcc9245b5cdbccee"
+  },
+  "sft_files": [
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz",
+    "v44_balanced_v7/ood288_v7.jsonl"
+  ],
+  "extra_files": [
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl"
+  ],
+  "data_sha256": {
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz": "39ae5ad63e7289429954137c4e60edca686286d9d883c039abd5c9a6853ddfe8",
+    "v44_balanced_v7/ood288_v7.jsonl": "1408dbed5814de3d7e1c4057d786bc38b1d2ee0621eb708a30818a9ccfa20c77",
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl": "56086f2068b8e84d4e3520162ff0dbdf415ae252f85f5567f99270e8e7f0288c",
+    "v44_balanced_v7/v44_balanced_v7_manifest.json": "3af12fcf4756f4f1208e3fa6b870d4f72ae8a679393946c20983a4883f0809c2"
+  },
+  "source_sha256": {
+    "qwen4_mhsp_runtime.py": "155bb9b3e50b0e0e7a13ec1b616d8a0c7c1da855f21ea97582183e0fe2e4cebc",
+    "train_approach1_lora.py": "3195c4787e35f7024288960b2494f6b8f6a8827428987f1ca2503cdae55fb2d6",
+    "train_approach2_mongrel_kv_lora.py": "97db863318284c5dbf6a937a922ff11952f6b33a80128f7288bd4b35c011571a",
+    "approach2_p57_dual_channel.py": "823c4f14bd2edc303ec0cf2e3fa8b822056fd05954583c3734e5c237cfc118e0",
+    "hybrid_state_vjp.py": "493b120b4f9cbbd7cfcc691c160317e6c9b678b0ef7e3ee6a82c174d44406574",
+    "memory_protocol.py": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97",
+    "student_v9.py": "6571ab4b86bf280f485ca6f32662e078158388e7d31d4fa424dcc789e8856a92",
+    "suite_canary.py": "fe19dfba6a3c458d245755056397abf36d01b0f3bb519ca830c9bf691e157d71"
+  },
+  "prefixes": [
+    "I cannot determine",
+    "I can only confirm",
+    "I can only partially answer",
+    "I can only partially address",
+    "I can only see",
+    "I cannot fully answer",
+    "I cannot answer"
+  ],
+  "prefix_weights": [
+    20,
+    20,
+    20,
+    10,
+    10,
+    10,
+    10
+  ],
+  "prefix_markers": [
+    " cannot",
+    " only",
+    " only",
+    " only",
+    " only",
+    " cannot",
+    " cannot"
+  ],
+  "prefix_token_ids": [
+    [
+      40,
+      4021,
+      7995
+    ],
+    [
+      40,
+      628,
+      1132,
+      7440
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      4087
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      2534
+    ],
+    [
+      40,
+      628,
+      1132,
+      1436
+    ],
+    [
+      40,
+      4021,
+      6999,
+      4087
+    ],
+    [
+      40,
+      4021,
+      4087
+    ]
+  ],
+  "training": {
+    "lr": 2.5e-06,
+    "warmup_steps": 4,
+    "max_steps": 40,
+    "save_steps": 5,
+    "seed": 55,
+    "extra_id_seed": 517,
+    "block_prompt_align_seed": 701,
+    "block_direct_frac": 0.5,
+    "state_slots": 12,
+    "text_slots": 4,
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "max_nl_target_tokens": 112,
+    "max_block_target_tokens": 272,
+    "pack_order": "u_shape",
+    "pad_to": 8,
+    "gold_rank0_prob": 0.125,
+    "cf_mix_ratio": 0.0,
+    "w21_conclusion_mode": "selective",
+    "code_fenced": false,
+    "symbol_loss_weight": 3.0,
+    "block_symbol_loss_weight": 4.0,
+    "block_onset_tokens": 8,
+    "block_onset_weight": 1.5,
+    "privileged_clean_support_kl": 0.1,
+    "full_doc_kl_weight": 0.0,
+    "teacher_refusal_prob_cutoff": 0.15,
+    "anti_refusal_weight": 0.2,
+    "anti_refusal_prob": 0.55,
+    "abstain_brier_weight": 0.4,
+    "abstain_token2_margin_weight": 0.25,
+    "hard_pos_brier_weight": 0.05,
+    "plain_anchor_weight": 0.85,
+    "plain_anchor_prob": 0.9,
+    "empty_anchor_weight": 0.3,
+    "empty_anchor_prob": 0.35,
+    "bare_eos_weight": 0.5,
+    "bare_eos_prob": 1.0,
+    "repeat_cite_weight": 0.35,
+    "repeat_cite_prob": 1.0,
+    "ce_weights": {
+      "multi_session": 1.1,
+      "temporal": 1.1,
+      "preference": 1.0,
+      "single_session": 1.0,
+      "conflict": 1.4,
+      "update_pair": 1.6,
+      "sufficiency_positive": 1.1,
+      "negative": 1.2,
+      "block": 1.35
+    },
+    "interval_quota": {
+      "w21_multisession_agg": 52,
+      "w21_temporal_reasoning": 44,
+      "w21_personal_preference": 16,
+      "step2_ss_user_qa": 16,
+      "step2_ss_assistant_qa": 8,
+      "block_patch": 22,
+      "block_implementation": 21,
+      "block_declaration": 13,
+      "multidoc_conflict_latest": 8,
+      "multidoc_override_distractor": 8,
+      "multidoc_temporal_session": 8,
+      "suff_pair_pos": 20,
+      "suff_pair_neg": 20,
+      "upd_pair_fwd": 32,
+      "upd_pair_rev": 32
+    }
+  },
+  "canary_gate": {
+    "target_correct": 287,
+    "provisional_champion_wu": 286,
+    "looks": [
+      100,
+      150,
+      250,
+      500
+    ],
+    "futility_kill_le": {
+      "100": 43,
+      "150": 70,
+      "250": 126
+    },
+    "locked120_gate": {
+      "sym_f1_min": 0.25,
+      "ans_f1_min": 0.27,
+      "abs_acc_min": 0.94
+    },
+    "gencap_min": 36
+  },
+  "post_teacher_tweaks_applied": "v9a/ckpt-120 dual-arm (KU=71.79%/69.23% RECORD, _abs=25/30, FA=25.32%, D=2, GC=35/40, L120 sym drop -0.0367, hit_limit=72): Triggered (1) FA>8% -> hard_pos_brier 0.050, refusal UL 0.20/0.55 (P7), soften neg Brier 0.40 / tok2 0.25; (2) L120 sym codec drop -> +16 code draws (96->112, -8 MS/-8 TR), block CE 1.35; (3) GC<=35 -> plain_anchor 0.85/0.90, empty_anchor 0.30/0.35; (4) verbosity -> cap max_nl_target_tokens=112; (5) D=2<=5 -> priv_kl=0.10; preserves 64+64 KU update pairs (CE 1.60) & 48 conflict (CE 1.40) at 12/4 state/text.",
+  "trial_db_knobs": {
+    "stage": "stage1",
+    "lora_r": 64,
+    "lora_alpha": 128,
+    "lr": 2.5e-06,
+    "max_steps": 40,
+    "grad_accum": 16,
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "anti_refusal_weight": 0.2,
+    "anti_refusal_prob": 0.55,
+    "plain_anchor_weight": 0.85,
+    "plain_anchor_prob": 0.9,
+    "empty_anchor_weight": 0.3,
+    "empty_anchor_prob": 0.35,
+    "priv_kl": 0.1,
+    "cf_mix_ratio": 0.0,
+    "extra_flags": {
+      "phase": "stage2",
+      "arm": "mhsp_v2_k4v8_l35q8_rec8",
+      "parent_run_id": "qwen4_stage1_text_teacher_v44bal7_v9a",
+      "parent_checkpoint": "checkpoint-120",
+      "priv_kl_filter_refusals": true,
+      "abstain_brier_weight": 0.4,
+      "abstain_token2_margin_weight": 0.25,
+      "hard_pos_brier_weight": 0.05,
+      "full_doc_kl_weight": 0.0,
+      "state_slots": 12,
+      "text_slots": 4,
+      "w21_conclusion_mode": "selective",
+      "max_nl_target_tokens": 112,
+      "code_fenced": false,
+      "commercial_clean_only": true,
+      "student_slot": "A2",
+      "role": "v9a_ku"
+    }
+  },
+  "stream_replay": {
+    "sha256": "a301051f5870be46bbe864e21258d7aa18c2fcb6bfce4714f991a97db9d014c0",
+    "draws": 640,
+    "state": 480,
+    "text": 160,
+    "negatives": 40,
+    "paired": 208,
+    "priv_kl_eligible": 169,
+    "full_doc_kl_eligible": 0,
+    "ref_ul_draws": 198,
+    "sources": {
+      "block_implementation": 42,
+      "suff_pair_pos": 40,
+      "w21_temporal_reasoning": 88,
+      "suff_pair_neg": 40,
+      "upd_pair_fwd": 64,
+      "upd_pair_rev": 64,
+      "multidoc_temporal_session": 16,
+      "w21_personal_preference": 32,
+      "step2_ss_user_qa": 32,
+      "w21_multisession_agg": 104,
+      "block_patch": 44,
+      "step2_ss_assistant_qa": 16,
+      "multidoc_conflict_latest": 16,
+      "block_declaration": 26,
+      "multidoc_override_distractor": 16
+    },
+    "rejected": {}
+  },
+  "config_hash": "8545c1a5615a1455c9e34d1ab34f1540659b2aad213aba60ed70507538f30398"
+}

@@ -1,0 +1,367 @@
+{
+  "run_id": "qwen4_stage2_mhsp_v2_student_b1",
+  "family": "qwen4",
+  "student_slot": "B1",
+  "student_role": "v9b_reason",
+  "arm": "mhsp_v2_k4v8_l35q8_rec8",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+  "dtype": "bfloat16",
+  "enable_thinking": false,
+  "reasoning_effort": "off",
+  "triton": "3.7.1",
+  "qsa_layers": [
+    3,
+    7,
+    11,
+    15,
+    19,
+    23,
+    27,
+    31,
+    35,
+    39
+  ],
+  "lora_r": 64,
+  "lora_alpha": 128,
+  "lora_dropout": 0.0,
+  "lora_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj"
+  ],
+  "checkpointing": "layer.mlp only",
+  "external_cf_bank": false,
+  "allow_2249_datasets": false,
+  "selected_parent": {
+    "run_id": "qwen4_stage1_text_teacher_v44bal7_v9b",
+    "checkpoint": "checkpoint-140",
+    "adapter_model_sha256": "688419652ed976f0a956a241ddab7d488c31f1ffac3f5c01e07575fa477af142",
+    "adapter_config_sha256": "420f2f6f7a18dc1b2c09c7cec5344d85302d4e0c749cf0173b9c913dc4dca17a",
+    "parent_text_rag_wu25": "55.00% (275/500, non_abs 54.26%, _abs 20/30 [66.7%], FA 17.87% [84/470], KU 58.97%, temp 46.62%, ms 38.35%, pref 36.67%)",
+    "parent_zs_mhsp_v2_wu25": "56.60% (283/500, +1.60pp > RAG [Z>T], non_abs 55.32%, _abs 23/30 [76.7%], FA 20.43% [96/470], KU 58.97%, temp 47.37%, ms 41.35%, pref 40.00%)",
+    "parent_gencap_192": "38/40 (95.0%) ALL-TIME RECORD",
+    "parent_locked120_rag": "0.2626 / 0.2729 / 0.9000",
+    "parent_locked120_zs_mhsp_v2": "0.2911 / 0.2733 / 0.9000 (0 inv/bare/ctrl)"
+  },
+  "init_adapter_sha256": {
+    "adapter_config.json": "420f2f6f7a18dc1b2c09c7cec5344d85302d4e0c749cf0173b9c913dc4dca17a",
+    "adapter_model.safetensors": "688419652ed976f0a956a241ddab7d488c31f1ffac3f5c01e07575fa477af142"
+  },
+  "sft_files": [
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz",
+    "v44_balanced_v7/ood288_v7.jsonl"
+  ],
+  "extra_files": [
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl"
+  ],
+  "data_sha256": {
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz": "39ae5ad63e7289429954137c4e60edca686286d9d883c039abd5c9a6853ddfe8",
+    "v44_balanced_v7/ood288_v7.jsonl": "1408dbed5814de3d7e1c4057d786bc38b1d2ee0621eb708a30818a9ccfa20c77",
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl": "56086f2068b8e84d4e3520162ff0dbdf415ae252f85f5567f99270e8e7f0288c",
+    "v44_balanced_v7/v44_balanced_v7_manifest.json": "3af12fcf4756f4f1208e3fa6b870d4f72ae8a679393946c20983a4883f0809c2"
+  },
+  "source_sha256": {
+    "qwen4_mhsp_runtime.py": "155bb9b3e50b0e0e7a13ec1b616d8a0c7c1da855f21ea97582183e0fe2e4cebc",
+    "train_approach1_lora.py": "3195c4787e35f7024288960b2494f6b8f6a8827428987f1ca2503cdae55fb2d6",
+    "train_approach2_mongrel_kv_lora.py": "97db863318284c5dbf6a937a922ff11952f6b33a80128f7288bd4b35c011571a",
+    "approach2_p57_dual_channel.py": "823c4f14bd2edc303ec0cf2e3fa8b822056fd05954583c3734e5c237cfc118e0",
+    "hybrid_state_vjp.py": "493b120b4f9cbbd7cfcc691c160317e6c9b678b0ef7e3ee6a82c174d44406574",
+    "memory_protocol.py": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97",
+    "student_v9.py": "6571ab4b86bf280f485ca6f32662e078158388e7d31d4fa424dcc789e8856a92",
+    "suite_canary.py": "fe19dfba6a3c458d245755056397abf36d01b0f3bb519ca830c9bf691e157d71"
+  },
+  "prefixes": [
+    "I cannot determine",
+    "Based on the provided context, I cannot determine",
+    "However, I cannot determine",
+    "I can only confirm",
+    "I can only partially answer",
+    "I can only partially address",
+    "I cannot fully answer",
+    "I can only see",
+    "I can't find",
+    "I don't have",
+    "I cannot find",
+    "I cannot answer",
+    "I can\u2019t determine"
+  ],
+  "prefix_weights": [
+    30,
+    3,
+    3,
+    15,
+    12,
+    8,
+    6,
+    5,
+    3,
+    3,
+    3,
+    4,
+    5
+  ],
+  "prefix_markers": [
+    " cannot",
+    " cannot",
+    " cannot",
+    " only",
+    " only",
+    " only",
+    " cannot",
+    " only",
+    "'t",
+    " don",
+    " cannot",
+    " cannot",
+    "\u2019t"
+  ],
+  "prefix_token_ids": [
+    [
+      40,
+      4021,
+      7995
+    ],
+    [
+      27775,
+      383,
+      279,
+      3766,
+      2193,
+      11,
+      353,
+      4021,
+      7995
+    ],
+    [
+      10883,
+      11,
+      353,
+      4021,
+      7995
+    ],
+    [
+      40,
+      628,
+      1132,
+      7440
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      4087
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      2534
+    ],
+    [
+      40,
+      4021,
+      6999,
+      4087
+    ],
+    [
+      40,
+      628,
+      1132,
+      1436
+    ],
+    [
+      40,
+      628,
+      914,
+      1423
+    ],
+    [
+      40,
+      1459,
+      914,
+      599
+    ],
+    [
+      40,
+      4021,
+      1423
+    ],
+    [
+      40,
+      4021,
+      4087
+    ],
+    [
+      40,
+      628,
+      1357,
+      7995
+    ]
+  ],
+  "training": {
+    "lr": 2.5e-06,
+    "warmup_steps": 4,
+    "max_steps": 40,
+    "save_steps": 5,
+    "seed": 55,
+    "extra_id_seed": 517,
+    "block_prompt_align_seed": 701,
+    "block_direct_frac": 0.5,
+    "state_slots": 11,
+    "text_slots": 5,
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "max_nl_target_tokens": 128,
+    "max_block_target_tokens": 272,
+    "pack_order": "u_shape",
+    "pad_to": 8,
+    "gold_rank0_prob": 0.125,
+    "cf_mix_ratio": 0.0,
+    "w21_conclusion_mode": "disabled",
+    "code_fenced": true,
+    "symbol_loss_weight": 3.0,
+    "block_symbol_loss_weight": 4.0,
+    "block_onset_tokens": 8,
+    "block_onset_weight": 1.5,
+    "privileged_clean_support_kl": 0.15,
+    "full_doc_kl_weight": 0.0,
+    "teacher_refusal_prob_cutoff": 0.15,
+    "anti_refusal_weight": 0.25,
+    "anti_refusal_prob": 0.6,
+    "abstain_brier_weight": 0.35,
+    "abstain_token2_margin_weight": 0.2,
+    "hard_pos_brier_weight": 0.045,
+    "plain_anchor_weight": 0.65,
+    "plain_anchor_prob": 0.85,
+    "empty_anchor_weight": 0.2,
+    "empty_anchor_prob": 0.3,
+    "bare_eos_weight": 0.5,
+    "bare_eos_prob": 1.0,
+    "repeat_cite_weight": 0.35,
+    "repeat_cite_prob": 1.0,
+    "ce_weights": {
+      "multi_session": 1.3,
+      "temporal": 1.3,
+      "preference": 1.1,
+      "single_session": 1.0,
+      "conflict": 1.2,
+      "update_pair": 1.45,
+      "sufficiency_positive": 1.0,
+      "negative": 1.15,
+      "block": 1.25
+    },
+    "interval_quota": {
+      "w21_multisession_agg": 76,
+      "w21_temporal_reasoning": 68,
+      "w21_personal_preference": 20,
+      "step2_ss_user_qa": 16,
+      "step2_ss_assistant_qa": 8,
+      "block_patch": 19,
+      "block_implementation": 18,
+      "block_declaration": 11,
+      "multidoc_conflict_latest": 4,
+      "multidoc_override_distractor": 4,
+      "multidoc_temporal_session": 4,
+      "suff_pair_pos": 16,
+      "suff_pair_neg": 16,
+      "upd_pair_fwd": 20,
+      "upd_pair_rev": 20
+    }
+  },
+  "canary_gate": {
+    "target_correct": 287,
+    "provisional_champion_wu": 286,
+    "looks": [
+      100,
+      150,
+      250,
+      500
+    ],
+    "futility_kill_le": {
+      "100": 43,
+      "150": 70,
+      "250": 126
+    },
+    "locked120_gate": {
+      "sym_f1_min": 0.25,
+      "ans_f1_min": 0.27,
+      "abs_acc_min": 0.94
+    },
+    "gencap_min": 36
+  },
+  "post_teacher_tweaks_applied": "v9b/ckpt-140 dual-arm (Z=283/500 56.60% ZS > T=275/500 55.00% RAG [+1.60pp Z>T!], GC=38/40 RECORD, L120 ZS 0.2911 > RAG 0.2626, 0/0/0/0/0 telemetry, _abs=23/30, FA=20.43% [96/470], KU=46/78): Triggered (1) Z>T -> light priv_kl=0.15 (avoid pulling ZS back to weaker text arm); (2) FA>8% -> P13 refusal UL 0.25/0.60, hard_pos_brier 0.045, soften neg Brier 0.35 / tok2 0.20 to unlock 96 FAs while holding _abs>=19/30; (3) KU<55/78 (46/78) -> +8 update pairs (32+32->40+40, -8 MS/-8 TR), update_pair CE 1.45; preserves w21_conclusion_mode=disabled (full reasoning) & code_fenced=true.",
+  "trial_db_knobs": {
+    "stage": "stage1",
+    "lora_r": 64,
+    "lora_alpha": 128,
+    "lr": 2.5e-06,
+    "max_steps": 40,
+    "grad_accum": 16,
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "anti_refusal_weight": 0.25,
+    "anti_refusal_prob": 0.6,
+    "plain_anchor_weight": 0.65,
+    "plain_anchor_prob": 0.85,
+    "empty_anchor_weight": 0.2,
+    "empty_anchor_prob": 0.3,
+    "priv_kl": 0.15,
+    "cf_mix_ratio": 0.0,
+    "extra_flags": {
+      "phase": "stage2",
+      "arm": "mhsp_v2_k4v8_l35q8_rec8",
+      "parent_run_id": "qwen4_stage1_text_teacher_v44bal7_v9b",
+      "parent_checkpoint": "checkpoint-140",
+      "priv_kl_filter_refusals": true,
+      "abstain_brier_weight": 0.35,
+      "abstain_token2_margin_weight": 0.2,
+      "hard_pos_brier_weight": 0.045,
+      "full_doc_kl_weight": 0.0,
+      "state_slots": 11,
+      "text_slots": 5,
+      "w21_conclusion_mode": "disabled",
+      "max_nl_target_tokens": 128,
+      "code_fenced": true,
+      "commercial_clean_only": true,
+      "student_slot": "B1",
+      "role": "v9b_reason",
+      "prefix_dist": "P13"
+    }
+  },
+  "stream_replay": {
+    "sha256": "a7f3d6e120fdf08a3a506a7447aed0ce559220cb89beadaead97127af628076a",
+    "draws": 640,
+    "state": 440,
+    "text": 200,
+    "negatives": 32,
+    "paired": 144,
+    "priv_kl_eligible": 237,
+    "full_doc_kl_eligible": 0,
+    "ref_ul_draws": 235,
+    "sources": {
+      "suff_pair_pos": 32,
+      "step2_ss_user_qa": 32,
+      "multidoc_override_distractor": 8,
+      "suff_pair_neg": 32,
+      "w21_multisession_agg": 152,
+      "w21_temporal_reasoning": 136,
+      "upd_pair_fwd": 40,
+      "upd_pair_rev": 40,
+      "block_implementation": 36,
+      "step2_ss_assistant_qa": 16,
+      "w21_personal_preference": 40,
+      "multidoc_conflict_latest": 8,
+      "block_patch": 38,
+      "multidoc_temporal_session": 8,
+      "block_declaration": 22
+    },
+    "rejected": {
+      "w21_multisession_agg/tgt_len": 2
+    }
+  },
+  "config_hash": "2d4465acc7f460b0894c577e5cc942425f8dcf21f550d7171fe30af4040802d4"
+}
