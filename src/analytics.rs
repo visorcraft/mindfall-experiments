@@ -431,9 +431,9 @@ pub async fn compute_pareto(
 ) -> Result<ParetoReport> {
     let model_family = normalize_model_family(model_family)?;
     let tier_filter = if commercial_only {
-        " AND r.license_tier = 'commercial_clean'"
+        " AND r.license_tier = 'commercial_clean' AND r.status != 'quarantined'"
     } else {
-        ""
+        " AND NOT (r.license_tier = 'commercial_clean' AND r.status = 'quarantined')"
     };
     let sql = format!(
         "SELECT r.run_id, c.ckpt_id, c.step, r.model_family, r.stage, r.license_tier, r.status, \
@@ -1309,7 +1309,12 @@ impl LeaderboardExport {
         let comm_rows: Vec<&LeaderboardRow> = self
             .rows
             .iter()
-            .filter(|r| r.license_tier == "commercial_clean")
+            .filter(|r| r.license_tier == "commercial_clean" && r.status != "quarantined")
+            .collect();
+        let quarantined_comm_rows: Vec<&LeaderboardRow> = self
+            .rows
+            .iter()
+            .filter(|r| r.license_tier == "commercial_clean" && r.status == "quarantined")
             .collect();
         let research_rows: Vec<&LeaderboardRow> = self
             .rows
@@ -1375,6 +1380,35 @@ impl LeaderboardExport {
 
         out.push_str(&self.pareto_commercial.render_markdown());
         out.push('\n');
+
+        if !quarantined_comm_rows.is_empty() {
+            out.push_str("## Disqualified / Quarantined Commercial-Clean Checkpoints\n\n");
+            out.push_str("| Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |\n");
+            out.push_str(
+                "|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+            );
+            for r in &quarantined_comm_rows {
+                out.push_str(&format!(
+                    "| `{}` | `{}` | {} | `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                    r.ckpt_id,
+                    r.run_id,
+                    r.step,
+                    r.status,
+                    fmt_opt_metric(r.wu25_overall, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_non_abs, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_abs, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_fa, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_multi_session, 100.0, 2, "%"),
+                    fmt_opt_metric(r.wu25_temp, 100.0, 2, "%"),
+                    fmt_gencap(r.gencap_pass, r.gencap_total),
+                    fmt_opt_metric(r.l120_sym, 1.0, 4, ""),
+                    fmt_opt_metric(r.l120_ans, 1.0, 4, ""),
+                    fmt_opt_metric(r.hp500_f1, 1.0, 4, ""),
+                    fmt_s1(r.s1_leaks, r.s1_total),
+                ));
+            }
+            out.push('\n');
+        }
 
         if !research_rows.is_empty() {
             out.push_str("## Quarantined Research-Only Checkpoints (`research_only`)\n\n");

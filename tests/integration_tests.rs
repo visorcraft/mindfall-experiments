@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use tempfile::tempdir;
-use trial_db::analytics::{build_panel_export, compute_effects, compute_pareto};
+use trial_db::analytics::{
+    build_panel_export, compute_effects, compute_pareto, export_model_leaderboard,
+};
 use trial_db::dedup::{check_candidate, DEFAULT_MICROSWEEP_THRESHOLD};
 use trial_db::ingest::{
     ingest_eval_json, ingest_nebius_snapshot, ingest_nebius_snapshot_with_policy, ingest_runs_json,
@@ -171,7 +173,12 @@ async fn mongreldb_persistence_reopen_indexes_and_sql() {
         .query_sql("SELECT run_id FROM runs WHERE notes LIKE '%Zhouyi V3 NPU%'")
         .await
         .unwrap();
-    assert_eq!(batches_to_json_rows(&notes_fm).unwrap().len(), 1);
+    let notes_fm_rows = batches_to_json_rows(&notes_fm).unwrap();
+    assert!(
+        notes_fm_rows.len() >= 2,
+        "expected >=2 Zhouyi V3 NPU runs (W19F + Bolt Champion s2_v8_180_s2v6cf), got {}",
+        notes_fm_rows.len()
+    );
 
     // DataFusion SQL join across runs + checkpoints.
     let join_batches = reopened
@@ -3593,4 +3600,96 @@ async fn hyp037_blocks_fa_plus_22_and_allows_fa_5_11_17_23() {
         "novel 4-layer fa_5_11_17_23 candidate should pass check: {:?}",
         rep_4l.retired_violations
     );
+}
+
+#[tokio::test]
+async fn quarantined_commercial_clean_runs_excluded_from_active_leaderboard_and_pareto() {
+    let dir = tempdir().unwrap();
+
+    // 1. Qwen4 partition: disqualified v7 & v7-parented student_v1 MUST have status="quarantined",
+    //    MUST NOT appear in `## Commercial-Clean Evaluated Checkpoints` or active Pareto winners,
+    //    and MUST appear ONLY under `## Disqualified / Quarantined Commercial-Clean Checkpoints`.
+    let q4_db = dir.path().join("db_qwen4");
+    let (q4_store, _) = RegistryStore::rebuild(&q4_db, repo_partition_dir("qwen4"))
+        .await
+        .unwrap();
+    let lb = export_model_leaderboard(&q4_store, "qwen4_35b")
+        .await
+        .unwrap();
+    let md = lb.render_markdown();
+
+    let active_hdr = "## Commercial-Clean Evaluated Checkpoints";
+    let disq_hdr = "## Disqualified / Quarantined Commercial-Clean Checkpoints";
+    let active_start = md
+        .find(active_hdr)
+        .expect("active commercial-clean table present");
+    let disq_start = md
+        .find(disq_hdr)
+        .expect("disqualified/quarantined commercial-clean table present");
+    let active_section = &md[active_start..disq_start];
+    let disq_section = &md[disq_start..];
+
+    for bad_run in [
+        "qwen4_stage1_text_teacher_v44bal7_v7",
+        "qwen4_stage2_mhsp_v2_student_v1",
+    ] {
+        assert!(
+            !active_section.contains(bad_run),
+            "disqualified run {bad_run} must not appear in active comparison table"
+        );
+        assert!(
+            disq_section.contains(bad_run),
+            "disqualified run {bad_run} must appear in historical quarantined table"
+        );
+    }
+
+    for commercial_only in [true, false] {
+        let pareto = compute_pareto(&q4_store, "qwen4_35b", commercial_only, true)
+            .await
+            .unwrap();
+        for p in &pareto.all_candidates {
+            assert!(
+                p.run_id != "qwen4_stage1_text_teacher_v44bal7_v7"
+                    && p.run_id != "qwen4_stage2_mhsp_v2_student_v1",
+                "disqualified commercial_clean run {} leaked into Pareto (commercial_only={commercial_only})",
+                p.run_id
+            );
+        }
+    }
+
+    // 2. Cascade 3 partition: Text-RAG ckpt225 and zero-shot CHSP ckpt225_chsp MUST carry
+    //    their own respective arm HP500 metrics without duplicating CHSP onto Text-RAG.
+    let c3_db = dir.path().join("db_cascade3");
+    let (c3_store, _) = RegistryStore::rebuild(&c3_db, repo_partition_dir("cascade3"))
+        .await
+        .unwrap();
+    let c3_batches = c3_store
+        .query_sql(
+            "SELECT ckpt_id, hp500_f1, hp500_em, hp500_hit, hp500_words \
+             FROM checkpoints \
+             WHERE ckpt_id IN ('cascade3_stage1_text_teacher_v44bal7_v9_ckpt225', \
+                               'cascade3_stage1_text_teacher_v44bal7_v9_ckpt225_chsp') \
+             ORDER BY ckpt_id",
+        )
+        .await
+        .unwrap();
+    let c3_rows = batches_to_json_rows(&c3_batches).unwrap();
+    assert_eq!(c3_rows.len(), 2);
+    let rag = &c3_rows[0];
+    let chsp = &c3_rows[1];
+    assert_eq!(
+        rag["ckpt_id"].as_str().unwrap(),
+        "cascade3_stage1_text_teacher_v44bal7_v9_ckpt225"
+    );
+    assert!((rag["hp500_f1"].as_f64().unwrap() - 0.4382).abs() < 1e-4);
+    assert!((rag["hp500_em"].as_f64().unwrap() - 0.292).abs() < 1e-4);
+    assert!((rag["hp500_hit"].as_f64().unwrap() - 0.658).abs() < 1e-4);
+
+    assert_eq!(
+        chsp["ckpt_id"].as_str().unwrap(),
+        "cascade3_stage1_text_teacher_v44bal7_v9_ckpt225_chsp"
+    );
+    assert!((chsp["hp500_f1"].as_f64().unwrap() - 0.4374).abs() < 1e-4);
+    assert!((chsp["hp500_em"].as_f64().unwrap() - 0.290).abs() < 1e-4);
+    assert!((chsp["hp500_hit"].as_f64().unwrap() - 0.668).abs() < 1e-4);
 }

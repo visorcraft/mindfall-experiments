@@ -1,0 +1,360 @@
+{
+  "id": "qwen4_stage1_text_teacher_v44bal7_v9b",
+  "version": 1,
+  "stage": "stage1",
+  "init_mode": "fresh_base",
+  "status": "trial_db_cleared_cpu_replay_verified",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+  "dtype": "bfloat16",
+  "ple_cpu": "layers.1.ple.ple_embedding",
+  "enable_thinking": false,
+  "reasoning_effort": "off",
+  "fla_gdn_enabled": true,
+  "checkpointing": "layer.mlp only",
+  "triton": "3.7.1",
+  "eos_token_id": 248046,
+  "qsa_layers": [
+    3,
+    7,
+    11,
+    15,
+    19,
+    23,
+    27,
+    31,
+    35,
+    39
+  ],
+  "lora": {
+    "r": 64,
+    "alpha": 128,
+    "dropout": 0.0,
+    "bias": "none",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ],
+    "trainable": 13762560,
+    "trainable_tensors": 80
+  },
+  "data_dir": "data",
+  "sft_files": [
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz",
+    "v44_balanced_v7/ood288_v7.jsonl"
+  ],
+  "extra_files": [
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl"
+  ],
+  "data_sha256": {
+    "v44_balanced_v7/p4_approach1_sft_v44_balanced_v7_docs_train.jsonl.gz": "39ae5ad63e7289429954137c4e60edca686286d9d883c039abd5c9a6853ddfe8",
+    "v44_balanced_v7/ood288_v7.jsonl": "1408dbed5814de3d7e1c4057d786bc38b1d2ee0621eb708a30818a9ccfa20c77",
+    "v44_balanced_v7/multidoc_conflict_sft_v3.jsonl": "56086f2068b8e84d4e3520162ff0dbdf415ae252f85f5567f99270e8e7f0288c",
+    "v44_balanced_v7/v44_balanced_v7_manifest.json": "3af12fcf4756f4f1208e3fa6b870d4f72ae8a679393946c20983a4883f0809c2"
+  },
+  "source_sha256": {
+    "qwen4_mhsp_runtime.py": "155bb9b3e50b0e0e7a13ec1b616d8a0c7c1da855f21ea97582183e0fe2e4cebc",
+    "train_approach1_lora.py": "3195c4787e35f7024288960b2494f6b8f6a8827428987f1ca2503cdae55fb2d6",
+    "train_approach2_mongrel_kv_lora.py": "97db863318284c5dbf6a937a922ff11952f6b33a80128f7288bd4b35c011571a",
+    "approach2_p57_dual_channel.py": "823c4f14bd2edc303ec0cf2e3fa8b822056fd05954583c3734e5c237cfc118e0",
+    "hybrid_state_vjp.py": "493b120b4f9cbbd7cfcc691c160317e6c9b678b0ef7e3ee6a82c174d44406574",
+    "memory_protocol.py": "61d8b09eb6d4dfd4ab3f11be4b82f5e8caeddd4433e3140e92c1f6d653bf5f97",
+    "teacher.py": "8d6fd50c7932b0e7e95e6647a0d7102425b1a4ff19d34b1bb6a84b38ea59f802"
+  },
+  "prefixes": [
+    "I cannot determine",
+    "Based on the provided context, I cannot determine",
+    "However, I cannot determine",
+    "I can only confirm",
+    "I can only partially answer",
+    "I can only partially address",
+    "I cannot fully answer",
+    "I can only see",
+    "I can't find",
+    "I don't have",
+    "I cannot find",
+    "I cannot answer",
+    "I can\u2019t determine"
+  ],
+  "prefix_markers": [
+    " cannot",
+    " cannot",
+    " cannot",
+    " only",
+    " only",
+    " only",
+    " cannot",
+    " only",
+    "'t",
+    " don",
+    " cannot",
+    " cannot",
+    "\u2019t"
+  ],
+  "prefix_weights": [
+    30,
+    3,
+    3,
+    15,
+    12,
+    8,
+    6,
+    5,
+    3,
+    3,
+    3,
+    4,
+    5
+  ],
+  "prefix_token_ids": [
+    [
+      40,
+      4021,
+      7995
+    ],
+    [
+      27775,
+      383,
+      279,
+      3766,
+      2193,
+      11,
+      353,
+      4021,
+      7995
+    ],
+    [
+      10883,
+      11,
+      353,
+      4021,
+      7995
+    ],
+    [
+      40,
+      628,
+      1132,
+      7440
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      4087
+    ],
+    [
+      40,
+      628,
+      1132,
+      24443,
+      2534
+    ],
+    [
+      40,
+      4021,
+      6999,
+      4087
+    ],
+    [
+      40,
+      628,
+      1132,
+      1436
+    ],
+    [
+      40,
+      628,
+      914,
+      1423
+    ],
+    [
+      40,
+      1459,
+      914,
+      599
+    ],
+    [
+      40,
+      4021,
+      1423
+    ],
+    [
+      40,
+      4021,
+      4087
+    ],
+    [
+      40,
+      628,
+      1357,
+      7995
+    ]
+  ],
+  "training": {
+    "lr": 1.8e-05,
+    "max_steps": 160,
+    "warmup_steps": 12,
+    "save_steps": 20,
+    "grad_accum_steps": 16,
+    "max_doc_tokens": 2048,
+    "max_qa_tokens": 1024,
+    "max_nl_target_tokens": 128,
+    "max_block_target_tokens": 272,
+    "pack_order": "u_shape",
+    "pad_to": 8,
+    "gold_rank0_prob": 0.125,
+    "block_prompt_align_seed": 57,
+    "pool_seed": 57,
+    "extra_id_seed": 517,
+    "seed": 61,
+    "block_direct_frac": 0.76,
+    "w21_conclusion_mode": "disabled",
+    "code_fenced": true,
+    "symbol_loss_weight": 3.0,
+    "block_symbol_loss_weight": 4.0,
+    "block_onset_tokens": 8,
+    "block_onset_weight": 1.5,
+    "ce_weights": {
+      "multi_session": 1.3,
+      "temporal": 1.3,
+      "preference": 1.1,
+      "single_session": 1.0,
+      "conflict": 1.2,
+      "update_pair": 1.25,
+      "sufficiency_positive": 1.0,
+      "negative": 1.15,
+      "block": 1.25
+    },
+    "anti_refusal_weight": 0.25,
+    "anti_refusal_prob": 0.6,
+    "anti_refusal_prefix_dist": "P13",
+    "bare_eos_weight": 0.5,
+    "bare_eos_prob": 1.0,
+    "repeat_cite_weight": 0.35,
+    "repeat_cite_prob": 1.0,
+    "abstain_brier_weight": 0.4,
+    "abstain_token2_margin_weight": 0.25,
+    "hard_pos_brier_weight": 0.025,
+    "plain_anchor_weight": 0.6,
+    "plain_anchor_prob": 0.85,
+    "plain_anchor_max_new_tokens": 96,
+    "empty_anchor_weight": 0.15,
+    "empty_anchor_prob": 0.25,
+    "empty_anchor_max_new_tokens": 64,
+    "interval_quota": {
+      "w21_multisession_agg": 80,
+      "w21_temporal_reasoning": 72,
+      "w21_personal_preference": 20,
+      "step2_ss_user_qa": 16,
+      "step2_ss_assistant_qa": 8,
+      "multidoc_conflict_latest": 4,
+      "multidoc_temporal_session": 4,
+      "multidoc_override_distractor": 4,
+      "suff_pair_pos": 16,
+      "suff_pair_neg": 16,
+      "upd_pair_fwd": 16,
+      "upd_pair_rev": 16,
+      "block_patch": 20,
+      "block_implementation": 18,
+      "block_declaration": 10
+    }
+  },
+  "trial_db_knobs": {
+    "stage": "stage1",
+    "parent_run_id": "qwen4_base_frozen",
+    "parent_ckpt_id": null,
+    "license_tier": "commercial_clean",
+    "lora_scope": "qsa_10L_r64",
+    "lora_r": 64,
+    "freeze_mlp_lora": true,
+    "merge_init": false,
+    "oscar": false,
+    "lr": 1.8e-05,
+    "steps": 160,
+    "brier_w": 0.4,
+    "tok2m_w": 0.25,
+    "priv_kl": 0.0,
+    "abs_cap": 0.05,
+    "dataset_mix": "v9b_reasoning_curriculum_2560_47p5pct_ms_tr_128suff_128upd_fenced",
+    "extra_flags": {
+      "teacher_variant": "v9b",
+      "commercial_clean_only": true,
+      "permuted_mem_ids": true,
+      "w21_conclusion_mode": "disabled",
+      "code_fenced": true,
+      "anti_refusal_weight": 0.25,
+      "anti_refusal_prob": 0.6,
+      "prefix_dist": "P13",
+      "bare_eos_weight": 0.5,
+      "repeat_cite_weight": 0.35,
+      "hard_pos_brier_weight": 0.025,
+      "plain_anchor_weight": 0.6,
+      "plain_anchor_prob": 0.85,
+      "empty_anchor_weight": 0.15,
+      "empty_anchor_prob": 0.25,
+      "suff_pairs": 128,
+      "update_pairs": 128,
+      "neutral_update_frac": 0.5,
+      "max_doc_tokens": 2048,
+      "max_qa_tokens": 1024,
+      "max_nl_target_tokens": 128,
+      "max_block_target_tokens": 272,
+      "warmup_steps": 12,
+      "save_steps": 20,
+      "seed": 61
+    }
+  },
+  "pool_stats": {
+    "anchors": 48,
+    "blocks": 42533,
+    "suff_pairs_avail": 297,
+    "total_raw": 8491,
+    "transformed_prompts": {
+      "block_implementation": 202,
+      "block_patch": 275
+    },
+    "upd_explicit_avail": 124,
+    "upd_neutral_avail": 124
+  },
+  "stream_replay": {
+    "sha256": "e3d468ba544870ecb2481937558a7cdaac0e9e8b72f2b40bec3fbd431257dd6a",
+    "draws": 2560,
+    "negatives": 128,
+    "negative_frac": 0.05,
+    "paired_draws": 512,
+    "update_styles": {
+      "explicit": 128,
+      "neutral": 128
+    },
+    "ref_ul_draws": 1011,
+    "bare_eos_draws": 2432,
+    "repeat_cite_draws": 1156,
+    "plain_anchors": 2155,
+    "empty_anchors": 612,
+    "max_nl_target": 128,
+    "max_block_target": 238,
+    "sources": {
+      "w21_personal_preference": 160,
+      "w21_temporal_reasoning": 576,
+      "upd_pair_rev": 128,
+      "block_implementation": 144,
+      "suff_pair_pos": 128,
+      "upd_pair_fwd": 128,
+      "step2_ss_assistant_qa": 64,
+      "w21_multisession_agg": 640,
+      "suff_pair_neg": 128,
+      "block_declaration": 80,
+      "multidoc_temporal_session": 32,
+      "step2_ss_user_qa": 128,
+      "block_patch": 160,
+      "multidoc_override_distractor": 32,
+      "multidoc_conflict_latest": 32
+    },
+    "rejected": {
+      "w21_multisession_agg/tgt_len": 7
+    }
+  }
+}

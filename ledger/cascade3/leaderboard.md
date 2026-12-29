@@ -1,16 +1,17 @@
 # Cascade 3-30B-A3B (`cascade3_30b`) Leaderboard
 
 - **Partition:** `db/cascade3/` + `ledger/cascade3/` (embedded MongrelDB + DataFusion SQL)
-- **Counts:** `20` runs (`19` `commercial_clean`, `1` `research_only`), `56` checkpoints, `17` failure traces, `8` active retired-hypothesis guards
+- **Counts:** `20` runs (`19` `commercial_clean`, `1` `research_only`), `57` checkpoints, `17` failure traces, `8` active retired-hypothesis guards
 
 ## Commercial-Clean Evaluated Checkpoints
 
 | Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt180` | `cascade3_stage1_text_teacher_v44bal5_v5` | 180 | `completed` | 49.80% | 49.79% | 50.00% | 5.11% | 39.85% | 39.10% | 36/40 | 0.1598 | 0.1860 | — | — |
+| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225_chsp` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.80% | 49.79% | 33.33% | 2.98% | 36.09% | 42.11% | 37/40 | 0.3243 | 0.2908 | 0.4374 | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt45` | `cascade3_stage1_text_teacher_v44bal5_v5` | 45 | `completed` | 48.80% | 49.57% | 36.67% | 2.13% | 36.84% | 36.09% | 36/40 | 0.1757 | 0.2183 | — | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt135` | `cascade3_stage1_text_teacher_v44bal5_v5` | 135 | `completed` | 48.70% | 48.40% | 53.33% | 6.60% | 35.34% | 42.11% | 36/40 | 0.1491 | 0.1783 | — | — |
-| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.60% | 50.43% | 20.00% | 2.34% | 36.09% | 44.36% | 37/40 | 0.3102 | 0.2719 | 0.4374 | — |
+| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.60% | 50.43% | 20.00% | 2.34% | 36.09% | 44.36% | 37/40 | 0.3102 | 0.2719 | 0.4382 | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt90` | `cascade3_stage1_text_teacher_v44bal5_v5` | 90 | `completed` | 48.20% | 48.72% | 40.00% | 3.83% | 32.33% | 42.86% | 36/40 | 0.1437 | 0.2036 | — | — |
 | `cascade3_stage1_text_teacher_v44bal7_v9_ckpt135` | `cascade3_stage1_text_teacher_v44bal7_v9` | 135 | `completed` | 48.00% | 49.57% | 23.33% | 1.28% | 34.59% | 41.35% | 37/40 | 0.3400 | 0.2800 | — | — |
 | `cascade3_stage1_text_teacher_v44bal7_v9_ckpt180` | `cascade3_stage1_text_teacher_v44bal7_v9` | 180 | `completed` | 48.00% | 49.36% | 26.67% | 1.70% | 37.59% | 36.84% | 37/40 | 0.3298 | 0.2894 | — | — |
