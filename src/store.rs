@@ -948,6 +948,7 @@ impl RegistryStore {
                     IndexKind::Ann => "Ann",
                     IndexKind::Sparse => "Sparse",
                     IndexKind::MinHash => "MinHash",
+                    IndexKind::Bm25 => "Bm25",
                 };
                 items.push(IndexInventoryItem {
                     table: (*table).to_string(),

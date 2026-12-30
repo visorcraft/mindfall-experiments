@@ -3,7 +3,9 @@ name = "trial-db"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.95"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
+repository = "https://github.com/visorcraft/mindfall-experiments"
+readme = "README.md"
 description = "Embedded MongrelDB + DataFusion SQL experiment registry for Mindfall and MongrelKV training and evaluation trials."
 
 [lib]
@@ -15,8 +17,8 @@ name = "trial-db"
 path = "src/main.rs"
 
 [dependencies]
-mongreldb-core = "0.70.4"
-mongreldb-query = "0.70.4"
+mongreldb-core = "0.71.0"
+mongreldb-query = "0.71.0"
 arrow = "60"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

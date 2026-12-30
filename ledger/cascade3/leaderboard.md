@@ -8,13 +8,13 @@
 | Checkpoint | Run | Step | Status | Wu25 | Non-Abs | _abs | FA | Multi | Temp | GenCap | L120 Sym | L120 Ans | HP500 F1 | Suite 1 |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt180` | `cascade3_stage1_text_teacher_v44bal5_v5` | 180 | `completed` | 49.80% | 49.79% | 50.00% | 5.11% | 39.85% | 39.10% | 36/40 | 0.1598 | 0.1860 | — | — |
-| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225_chsp` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.80% | 49.79% | 33.33% | 2.98% | 36.09% | 42.11% | 37/40 | 0.3243 | 0.2908 | 0.4374 | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt45` | `cascade3_stage1_text_teacher_v44bal5_v5` | 45 | `completed` | 48.80% | 49.57% | 36.67% | 2.13% | 36.84% | 36.09% | 36/40 | 0.1757 | 0.2183 | — | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt135` | `cascade3_stage1_text_teacher_v44bal5_v5` | 135 | `completed` | 48.70% | 48.40% | 53.33% | 6.60% | 35.34% | 42.11% | 36/40 | 0.1491 | 0.1783 | — | — |
-| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.60% | 50.43% | 20.00% | 2.34% | 36.09% | 44.36% | 37/40 | 0.3102 | 0.2719 | 0.4382 | — |
+| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.60% | 49.79% | 30.00% | 2.13% | 32.33% | 42.11% | 37/40 | 0.3102 | 0.2719 | 0.4382 | — |
 | `cascade3_stage1_text_teacher_v44bal5_v5_ckpt90` | `cascade3_stage1_text_teacher_v44bal5_v5` | 90 | `completed` | 48.20% | 48.72% | 40.00% | 3.83% | 32.33% | 42.86% | 36/40 | 0.1437 | 0.2036 | — | — |
 | `cascade3_stage1_text_teacher_v44bal7_v9_ckpt135` | `cascade3_stage1_text_teacher_v44bal7_v9` | 135 | `completed` | 48.00% | 49.57% | 23.33% | 1.28% | 34.59% | 41.35% | 37/40 | 0.3400 | 0.2800 | — | — |
 | `cascade3_stage1_text_teacher_v44bal7_v9_ckpt180` | `cascade3_stage1_text_teacher_v44bal7_v9` | 180 | `completed` | 48.00% | 49.36% | 26.67% | 1.70% | 37.59% | 36.84% | 37/40 | 0.3298 | 0.2894 | — | — |
+| `cascade3_stage1_text_teacher_v44bal7_v9_ckpt225_chsp` | `cascade3_stage1_text_teacher_v44bal7_v9` | 225 | `completed` | 48.00% | 49.36% | 26.67% | 2.55% | 37.59% | 38.35% | 37/40 | 0.3243 | 0.2908 | 0.4374 | — |
 | `cascade3_c2a_w21_antifa_v2_ckpt90` | `cascade3_c2a_w21_antifa_v2` | 90 | `completed` | 47.20% | 45.96% | 66.67% | 15.32% | 37.59% | 35.34% | 38/40 | 0.2021 | 0.2023 | — | — |
 | `cascade3_stage1_text_teacher_v44bal7_v10_ckpt135` | `cascade3_stage1_text_teacher_v44bal7_v10` | 135 | `completed` | 46.60% | 48.09% | 23.33% | 1.91% | 38.35% | 42.11% | 39/40 | 0.2731 | 0.2657 | — | — |
 | `cascade3_stage1_text_teacher_v44bal6_v6_ckpt90` | `cascade3_stage1_text_teacher_v44bal6_v6` | 90 | `completed` | 46.00% | 47.02% | 30.00% | 1.70% | 30.83% | 36.84% | 37/40 | 0.2964 | 0.2693 | — | — |
@@ -40,8 +40,8 @@
 | `cascade3_stage1_text_teacher_v44bal4_ckpt90` | `cascade3_stage1_text_teacher_v44bal4` | 90 | `rejected_non_champion` | 39.60% | 36.60% | 86.67% | 44.47% | 24.81% | 25.56% | 36/40 | 0.1557 | 0.1725 | — | — |
 | `cascade3_stage1_text_teacher_v44bal4_ckpt60` | `cascade3_stage1_text_teacher_v44bal4` | 60 | `rejected_non_champion` | 38.68% | 35.82% | 83.33% | 44.26% | 24.81% | 22.56% | 36/40 | 0.1578 | 0.1720 | — | — |
 | `cascade3_stage1_text_teacher_v44bal4_ckpt30` | `cascade3_stage1_text_teacher_v44bal4` | 30 | `rejected_non_champion` | 36.60% | 33.83% | 80.00% | 47.45% | 22.56% | 20.30% | 37/40 | 0.1531 | 0.1738 | — | — |
+| `cascade3_base_frozen_text_rag` | `cascade3_base_frozen` | 0 | `baseline` | 35.80% | 32.55% | 86.67% | 50.00% | 24.06% | 18.80% | 35/40 | — | — | — | — |
 | `cascade3_c1d_s2_facut_ckpt30` | `cascade3_c1d_s2_facut` | 30 | `rejected_non_champion` | 34.80% | 31.28% | 90.00% | 42.55% | 21.80% | 20.30% | 38/40 | 0.1476 | 0.1668 | 0.2757 | 0/400 |
-| `cascade3_base_frozen_text_rag` | `cascade3_base_frozen` | 0 | `baseline` | 34.60% | 31.49% | 83.33% | 51.06% | 20.30% | 17.29% | 35/40 | — | — | — | — |
 | `cascade3_c1c_clean_vjp_b10_ckpt60` | `cascade3_c1c_clean_vjp_b10` | 60 | `completed` | 34.20% | 30.85% | 86.67% | 48.51% | 23.31% | 18.05% | 37/40 | 0.1714 | 0.1685 | 0.2585 | — |
 | `cascade3_stage1_text_teacher_v44bal4_v2_ckpt45` | `cascade3_stage1_text_teacher_v44bal4_v2` | 45 | `rejected_non_champion` | 33.40% | 35.53% | 0.00% | 0.43% | 18.80% | 20.30% | 33/40 | 0.1516 | 0.1880 | — | — |
 | `cascade3_c1c_clean_vjp_b10_ckpt30` | `cascade3_c1c_clean_vjp_b10` | 30 | `completed` | 33.40% | 29.57% | 93.33% | 48.94% | 23.31% | 16.54% | 39/40 | 0.1394 | 0.1593 | 0.2455 | — |
