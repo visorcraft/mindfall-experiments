@@ -17,8 +17,8 @@ name = "trial-db"
 path = "src/main.rs"
 
 [dependencies]
-mongreldb-core = "0.71.0"
-mongreldb-query = "0.71.0"
+mongreldb-core = "0.71.1"
+mongreldb-query = "0.71.1"
 arrow = "60"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
