@@ -2,9 +2,9 @@
 
 [![Code License: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue.svg)](LICENSE-APACHE)
 [![Data & Ledgers: CC BY 4.0](https://img.shields.io/badge/data%20%26%20ledgers-CC%20BY%204.0-green.svg)](LICENSE-CC-BY-4.0)
-[![MongrelDB](https://img.shields.io/badge/MongrelDB-0.71.1-orange.svg)](https://github.com/visorcraft/mongreldb)
+[![MongrelDB](https://img.shields.io/badge/MongrelDB-0.72.2-orange.svg)](https://github.com/visorcraft/mongreldb)
 
-An open empirical experiment registry for [**Mindfall™ `v1.0.0`**](https://github.com/visorcraft/mindfall) and [**MongrelKV™ `v1.0.0`**](https://github.com/visorcraft/MongrelKV) (including `MHSP` and `CHSP` deployed on [**TriPi™ `v3.0.0`**](https://github.com/visorcraft/tripi)) training runs, checkpoint metrics, training telemetry, diagnostic failure traces, causal `parent -> child` knob deltas, and retired hypotheses — powered by an embedded [**MongrelDB™ `0.71.1`**](https://github.com/visorcraft/mongreldb) database (`mongreldb-core` + `mongreldb-query` DataFusion SQL, WAL, Bε-tree memtable, `.sr` sorted runs, MVCC, Bitmap indexes, and FM-indexes).
+An open empirical experiment registry for [**Mindfall™ `v1.0.0`**](https://github.com/visorcraft/mindfall) and [**MongrelKV™ `v1.0.0`**](https://github.com/visorcraft/MongrelKV) (including `MHSP` and `CHSP` deployed on [**TriPi™ `v3.0.0`**](https://github.com/visorcraft/tripi)) training runs, checkpoint metrics, training telemetry, diagnostic failure traces, causal `parent -> child` knob deltas, and retired hypotheses — powered by an embedded [**MongrelDB™ `0.72.2`**](https://github.com/visorcraft/mongreldb) database (`mongreldb-core` + `mongreldb-query` DataFusion SQL, WAL, Bε-tree memtable, `.sr` sorted runs, MVCC, Bitmap indexes, and FM-indexes).
 
 > **Zero SQLite. Zero DuckDB.** Every query, causal effect table, Pareto frontier, failure cluster, and pre-launch guard runs directly against embedded MongrelDB via DataFusion SQL.
 
@@ -157,7 +157,7 @@ Every run carries an explicit `license_tier`:
 
 ## Quickstart & Runnable Examples
 
-Requires **Rust `>= 1.95`** (pulls published `mongreldb-core` and `mongreldb-query` `0.71.1` directly from crates.io — builds standalone with no sibling repositories required).
+Requires **Rust `>= 1.95`** (pulls published `mongreldb-core` and `mongreldb-query` `0.72.2` directly from crates.io — builds standalone with no sibling repositories required).
 
 ### 1. Build, Rebuild All 3 Per-Model MongrelDB Databases, & Export Leaderboards
 
